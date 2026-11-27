@@ -1,0 +1,40 @@
+@import "tailwindcss";
+
+@theme {
+  --color-obsidian: #0E0C0A;
+  --color-obsidian-card: #171411;
+  --color-obsidian-elevated: #211C17;
+  --color-gold-primary: #E2B455;
+  --color-gold-hover: #D1A03E;
+  --color-gold-soft: #F5D68E;
+  --color-amber-accent: #E58E26;
+  --color-cream-text: #FAF6EE;
+  --color-muted-sand: #B8AFA2;
+  --color-glass-border: #2E2821;
+  --color-paid-green: #22C55E;
+  --color-paid-bg: #0F291A;
+
+  --font-serif: "Playfair Display", "Noto Sans Bengali", serif;
+  --font-bengali: "Noto Sans Bengali", "Plus Jakarta Sans", sans-serif;
+  --font-sans: "Plus Jakarta Sans", "Noto Sans Bengali", sans-serif;
+  --font-mono: "IBM Plex Mono", monospace;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: #0E0C0A;
+    color: #FAF6EE;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #2E2821 transparent;
+  }
+}

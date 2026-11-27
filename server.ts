@@ -1,0 +1,1640 @@
+import express from 'express';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import dotenv from 'dotenv';
+import { GoogleGenAI, Type } from '@google/genai';
+import {
+  AnonymousFeedback,
+  BREAK_SLOTS,
+  BREAK_SLOT_BY_ID,
+  BreakSlotId,
+  CampusDesignation,
+  CanteenOrder,
+  CanteenOrderItem,
+  CrowdLevel,
+  DietaryFilter,
+  FeedbackCategory,
+  FeedbackSeverity,
+  FeedbackStatus,
+  FeedbackSummary,
+  ItemRatingSummary,
+  ItemReview,
+  MENU_BY_ID,
+  MENU_ITEMS,
+  OrderMode,
+  OrderStatus,
+  RecommendedComboOption,
+  SlotAvailability,
+  WalletAccount,
+  WalletTransaction,
+} from './src/data/menu.ts';
+
+dotenv.config({ path: ['.env.local', '.env'] });
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const app = express();
+const PORT = Number(process.env.PORT) || 3000;
+
+app.use(express.json());
+
+const apiKey = process.env.GEMINI_API_KEY;
+const ai = apiKey
+  ? new GoogleGenAI({
+      apiKey,
+      httpOptions: {
+        headers: {
+          'User-Agent': 'aistudio-build',
+        },
+      },
+    })
+  : null;
+
+function createSeedTime(minutesAgo: number): string {
+  return new Date(Date.now() - minutesAgo * 60_000).toLocaleTimeString('en-IN', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function calculateItemsTotal(items: CanteenOrderItem[]): number {
+  return items.reduce((sum, { id, qty }) => sum + (MENU_BY_ID[id]?.price ?? 0) * qty, 0);
+}
+
+function makeSeedOrder(
+  id: string,
+  studentName: string,
+  rollNo: string,
+  department: string,
+  orderMode: OrderMode,
+  arrivalTime: string,
+  slotId: BreakSlotId,
+  items: CanteenOrderItem[],
+  status: OrderStatus,
+  minutesAgo: number,
+  paymentMethodLabel = 'UPI Instant Pay'
+): CanteenOrder {
+  const ts = createSeedTime(minutesAgo);
+  return {
+    id,
+    studentName,
+    rollNo,
+    department,
+    orderMode,
+    arrivalTime,
+    slotId,
+    slotLabel: orderMode === 'instant' ? 'Instant Counter Pickup' : BREAK_SLOT_BY_ID[slotId].label,
+    items,
+    total: calculateItemsTotal(items),
+    status,
+    paymentMethodLabel,
+    transactionRef: `TXN${id.replace(/\D/g, '')}9041`,
+    createdAt: `Today, ${ts}`,
+    updatedAt: `Today, ${ts}`,
+  };
+}
+
+// Pre-loaded sample orders mixing Instant Canteen Orders (waiting now) and
+// Class Pre-Orders (with arrival times) so both student crowd indicators and
+// Canteen Authority Console are realistic immediately on startup.
+const ordersStore: CanteenOrder[] = [
+  makeSeedOrder(
+    'CB-8410',
+    'Ritwik Saha',
+    'GCETTS-TT24-018',
+    'TT',
+    'instant',
+    'Waiting in Canteen',
+    'express_15',
+    [
+      { id: 'puri', qty: 1 },
+      { id: 'chai', qty: 1 },
+    ],
+    'cooking',
+    4
+  ),
+  makeSeedOrder(
+    'CB-8412',
+    'Moumita Das',
+    'GCETTS-CS24-055',
+    'CSE',
+    'instant',
+    'Waiting in Canteen',
+    'express_15',
+    [
+      { id: 'egg_toast', qty: 1 },
+      { id: 'cold_coffee', qty: 1 },
+    ],
+    'queued',
+    2
+  ),
+  makeSeedOrder(
+    'CB-8415',
+    'Ananya Sen',
+    'GCETTS-CS24-042',
+    'CSE',
+    'class_preorder',
+    '10:30 AM',
+    'break_1030',
+    [
+      { id: 'egg_toast', qty: 1 },
+      { id: 'coffee', qty: 1 },
+    ],
+    'queued',
+    9
+  ),
+  makeSeedOrder(
+    'CB-8419',
+    'Debjit Roy',
+    'GCETTS-IT24-011',
+    'IT',
+    'class_preorder',
+    '10:35 AM',
+    'break_1030',
+    [
+      { id: 'samosa', qty: 2 },
+      { id: 'chai', qty: 1 },
+      { id: 'bourbon', qty: 1 },
+    ],
+    'cooking',
+    7
+  ),
+  makeSeedOrder(
+    'CB-8422',
+    'Soham Mukherjee',
+    'GCETTS-CS24-087',
+    'CSE',
+    'class_preorder',
+    '12:30 PM',
+    'lunch_1230',
+    [
+      { id: 'veg_thali', qty: 1 },
+      { id: 'lime_soda', qty: 1 },
+    ],
+    'cooking',
+    11
+  ),
+  makeSeedOrder(
+    'CB-8425',
+    'Priya Mondal',
+    'GCETTS-IT23-033',
+    'IT',
+    'class_preorder',
+    '12:32 PM',
+    'lunch_1230',
+    [
+      { id: 'paneer_roll', qty: 1 },
+      { id: 'cold_coffee', qty: 1 },
+    ],
+    'queued',
+    8
+  ),
+  makeSeedOrder(
+    'CB-8429',
+    'Arka Banerjee',
+    'GCETTS-APM24-007',
+    'APM',
+    'class_preorder',
+    '12:35 PM',
+    'lunch_1230',
+    [
+      { id: 'fish_thali', qty: 1 },
+      { id: 'bisleri', qty: 1 },
+    ],
+    'queued',
+    6
+  ),
+  makeSeedOrder(
+    'CB-8431',
+    'Tania Das',
+    'GCETTS-TT23-054',
+    'TT',
+    'class_preorder',
+    '12:40 PM',
+    'lunch_1230',
+    [
+      { id: 'veg_thali', qty: 2 },
+      { id: 'cold_coffee', qty: 2 },
+    ],
+    'queued',
+    5
+  ),
+  makeSeedOrder(
+    'CB-8434',
+    'Koushik Pal',
+    'GCETTS-CS23-061',
+    'CSE',
+    'class_preorder',
+    '12:45 PM',
+    'lunch_1230',
+    [
+      { id: 'paneer_roll', qty: 2 },
+      { id: 'cold_coffee', qty: 1 },
+    ],
+    'queued',
+    3
+  ),
+  makeSeedOrder(
+    'CB-8440',
+    'Subhamita Ghosh',
+    'GCETTS-CS24-029',
+    'CSE',
+    'class_preorder',
+    '1:15 PM',
+    'lunch_1315',
+    [{ id: 'chicken_thali', qty: 1 }],
+    'queued',
+    14
+  ),
+  makeSeedOrder(
+    'CB-8442',
+    'Sayantan Bose',
+    'GCETTS-IT24-051',
+    'IT',
+    'class_preorder',
+    '1:15 PM',
+    'lunch_1315',
+    [
+      { id: 'egg_fried_rice', qty: 1 },
+      { id: 'coke', qty: 1 },
+    ],
+    'queued',
+    12
+  ),
+  makeSeedOrder(
+    'CB-8445',
+    'Neha Dutta',
+    'GCETTS-TT24-039',
+    'TT',
+    'class_preorder',
+    '1:20 PM',
+    'lunch_1315',
+    [
+      { id: 'egg_thali', qty: 1 },
+      { id: 'lime_soda', qty: 1 },
+    ],
+    'queued',
+    10
+  ),
+  makeSeedOrder(
+    'CB-8448',
+    'Rohan Kar',
+    'GCETTS-CS24-114',
+    'CSE',
+    'class_preorder',
+    '1:20 PM',
+    'lunch_1315',
+    [
+      { id: 'chicken_thali', qty: 1 },
+      { id: 'orsl', qty: 1 },
+    ],
+    'queued',
+    8
+  ),
+  makeSeedOrder(
+    'CB-8451',
+    'Srijita Paul',
+    'GCETTS-APM23-015',
+    'APM',
+    'class_preorder',
+    '1:25 PM',
+    'lunch_1315',
+    [
+      { id: 'veg_thali', qty: 1 },
+      { id: 'maaza', qty: 1 },
+    ],
+    'queued',
+    6
+  ),
+  makeSeedOrder(
+    'CB-8454',
+    'Abhishek Dey',
+    'GCETTS-IT23-062',
+    'IT',
+    'class_preorder',
+    '1:25 PM',
+    'lunch_1315',
+    [
+      { id: 'egg_fried_rice', qty: 1 },
+      { id: 'egg_fry', qty: 1 },
+    ],
+    'queued',
+    4
+  ),
+  makeSeedOrder(
+    'CB-8457',
+    'Meghna Roy',
+    'GCETTS-CS24-077',
+    'CSE',
+    'class_preorder',
+    '1:30 PM',
+    'lunch_1315',
+    [
+      { id: 'fish_thali', qty: 1 },
+      { id: 'chai', qty: 1 },
+    ],
+    'queued',
+    2
+  ),
+  makeSeedOrder(
+    'CB-8462',
+    'Souvik Nandi',
+    'GCETTS-TT24-022',
+    'TT',
+    'class_preorder',
+    '3:30 PM',
+    'break_1530',
+    [
+      { id: 'chai', qty: 1 },
+      { id: 'britannia_cake', qty: 1 },
+      { id: 'samosa', qty: 2 },
+    ],
+    'ready',
+    15
+  ),
+];
+
+// Live stock store: all items start in stock; Canteen Authority can mark any item Out of Stock.
+const outOfStockIdsSet = new Set<string>();
+
+// Strictly anonymous feedback store: never accepts, stores, or logs student identity, roll number, or IP.
+const VALID_FEEDBACK_CATEGORIES: FeedbackCategory[] = [
+  'hygiene',
+  'food_quality',
+  'staff_conduct',
+  'other',
+];
+const VALID_FEEDBACK_SEVERITIES: FeedbackSeverity[] = ['low', 'medium', 'urgent'];
+const VALID_FEEDBACK_STATUSES: FeedbackStatus[] = ['new', 'under_review', 'resolved'];
+
+const feedbackStore: AnonymousFeedback[] = [
+  {
+    id: 'FB-4108',
+    category: 'hygiene',
+    severity: 'medium',
+    areaOrItem: 'Handwash & Drinking Water Corner',
+    happenedAt: '12:30 PM Lunch Slot',
+    description:
+      'Floor near the wash basin gets slippery during peak lunch break; needs regular mopping and soap refill.',
+    status: 'under_review',
+    authorityNote: 'Cleaning staff notified for 12:15 PM & 1:00 PM mopping checks.',
+    createdAt: `Today, ${createSeedTime(42)}`,
+    updatedAt: `Today, ${createSeedTime(18)}`,
+  },
+  {
+    id: 'FB-3984',
+    category: 'food_quality',
+    severity: 'low',
+    areaOrItem: 'Samosa',
+    happenedAt: '10:30 AM Short Break',
+    description:
+      'Morning batch samosas tasted slightly lukewarm after 10:40 AM. Keeping them in the warmer tray helps.',
+    status: 'resolved',
+    authorityNote: 'Adjusted fryer timing for 10:25 AM fresh batch.',
+    createdAt: `Today, ${createSeedTime(135)}`,
+    updatedAt: `Today, ${createSeedTime(95)}`,
+  },
+];
+
+function computeFeedbackSummary(): FeedbackSummary {
+  let open = 0;
+  let urgentOpen = 0;
+  let resolved = 0;
+  for (const item of feedbackStore) {
+    if (item.status === 'resolved') {
+      resolved++;
+    } else {
+      open++;
+      if (item.severity === 'urgent') urgentOpen++;
+    }
+  }
+  return {
+    total: feedbackStore.length,
+    open,
+    urgentOpen,
+    resolved,
+  };
+}
+
+function generateFeedbackId(): string {
+  for (let i = 0; i < 25; i++) {
+    const candidate = `FB-${Math.floor(1000 + Math.random() * 8999)}`;
+    if (!feedbackStore.some((f) => f.id === candidate)) {
+      return candidate;
+    }
+  }
+  return `FB-${Date.now().toString().slice(-4)}`;
+}
+
+// Per-item ratings & student reviews store (pre-seeded with campus favourites)
+const itemReviewsStore: Record<string, ItemReview[]> = {
+  combo_campus_lunch: [
+    {
+      id: 'REV-101',
+      itemId: 'combo_campus_lunch',
+      authorLabel: 'Rupsa • CSE',
+      rating: 5,
+      comment: 'Best ₹68 lunch on campus — veg thali, cold lassi and rosogolla together saves ₹12.',
+      createdAt: `Today, ${createSeedTime(64)}`,
+    },
+    {
+      id: 'REV-102',
+      itemId: 'combo_campus_lunch',
+      authorLabel: 'Debjit • IT',
+      rating: 5,
+      comment: 'Super filling after morning labs and always ready right at 12:30 PM.',
+      createdAt: `Today, ${createSeedTime(125)}`,
+    },
+  ],
+  combo_post_lab: [
+    {
+      id: 'REV-103',
+      itemId: 'combo_post_lab',
+      authorLabel: 'Sayan • EE',
+      rating: 5,
+      comment: 'Crispy chicken pakora + chicken roll + chilled Sprite for ₹98 is unbeatable.',
+      createdAt: `Today, ${createSeedTime(50)}`,
+    },
+  ],
+  veg_thali: [
+    {
+      id: 'REV-104',
+      itemId: 'veg_thali',
+      authorLabel: 'Ananya • TT',
+      rating: 5,
+      comment: 'Feels just like home food, warm rotis and fresh mint chutney every afternoon.',
+      createdAt: `Today, ${createSeedTime(90)}`,
+    },
+    {
+      id: 'REV-105',
+      itemId: 'veg_thali',
+      authorLabel: 'Anonymous Student',
+      rating: 4,
+      comment: 'Very wholesome portion for ₹50. Slightly more dal would make it 5/5.',
+      createdAt: `Today, ${createSeedTime(180)}`,
+    },
+  ],
+  chicken_thali: [
+    {
+      id: 'REV-106',
+      itemId: 'chicken_thali',
+      authorLabel: 'Arnab • CSE',
+      rating: 5,
+      comment: 'Tender chicken curry with alu and generous rice — top pick before afternoon lectures.',
+      createdAt: `Today, ${createSeedTime(75)}`,
+    },
+  ],
+  paneer_roll: [
+    {
+      id: 'REV-107',
+      itemId: 'paneer_roll',
+      authorLabel: 'Meghna • IT',
+      rating: 5,
+      comment: 'Soft paneer cubes with crunchy veggies and tangy chutney. Worth every rupee.',
+      createdAt: `Today, ${createSeedTime(40)}`,
+    },
+  ],
+  samosa: [
+    {
+      id: 'REV-108',
+      itemId: 'samosa',
+      authorLabel: 'Tuhin • APM',
+      rating: 5,
+      comment: 'Fresh, flaky and piping hot at ₹8 — canteen legend.',
+      createdAt: `Today, ${createSeedTime(32)}`,
+    },
+    {
+      id: 'REV-109',
+      itemId: 'samosa',
+      authorLabel: 'Soumya • CSE',
+      rating: 4,
+      comment: 'Crunchy crust and tasty green chutney during the 10:30 break.',
+      createdAt: `Today, ${createSeedTime(110)}`,
+    },
+  ],
+  chai: [
+    {
+      id: 'REV-110',
+      itemId: 'chai',
+      authorLabel: 'Pratik • ECE',
+      rating: 5,
+      comment: 'Strong ginger-cardamom aroma keeps exam sleep away!',
+      createdAt: `Today, ${createSeedTime(22)}`,
+    },
+  ],
+  cold_coffee: [
+    {
+      id: 'REV-111',
+      itemId: 'cold_coffee',
+      authorLabel: 'Priya • CSE',
+      rating: 5,
+      comment: 'Thick froth, perfect sweetness and super chilled on hot afternoons.',
+      createdAt: `Today, ${createSeedTime(55)}`,
+    },
+  ],
+  chicken_kosha: [
+    {
+      id: 'REV-112',
+      itemId: 'chicken_kosha',
+      authorLabel: 'Subham • IT',
+      rating: 5,
+      comment: 'Rich dark masala gravy — pairs amazingly with hot parathas.',
+      createdAt: `Today, ${createSeedTime(84)}`,
+    },
+  ],
+  paneer_butter_masala: [
+    {
+      id: 'REV-113',
+      itemId: 'paneer_butter_masala',
+      authorLabel: 'Riya • TT',
+      rating: 4,
+      comment: 'Creamy gravy and soft paneer pieces, ideal vegetarian treat.',
+      createdAt: `Today, ${createSeedTime(95)}`,
+    },
+  ],
+  cornetto_choc: [
+    {
+      id: 'REV-114',
+      itemId: 'cornetto_choc',
+      authorLabel: 'Anonymous Student',
+      rating: 5,
+      comment: 'Sold right at ₹40 MRP and freezer stays properly cold.',
+      createdAt: `Today, ${createSeedTime(48)}`,
+    },
+  ],
+  rosogolla: [
+    {
+      id: 'REV-115',
+      itemId: 'rosogolla',
+      authorLabel: 'Niladri • CSE',
+      rating: 5,
+      comment: 'Warm and super spongy — nothing beats ending lunch with hot rosogollas.',
+      createdAt: `Today, ${createSeedTime(70)}`,
+    },
+  ],
+};
+
+function getItemRatingSummary(itemId: string): ItemRatingSummary {
+  const list = itemReviewsStore[itemId] ?? [];
+  if (list.length === 0) {
+    return { averageRating: 0, reviewCount: 0, recentReviews: [] };
+  }
+  const sum = list.reduce((acc, r) => acc + r.rating, 0);
+  const averageRating = Math.round((sum / list.length) * 10) / 10;
+  return {
+    averageRating,
+    reviewCount: list.length,
+    recentReviews: list.slice(0, 3),
+  };
+}
+
+function getAllReviewSummaries(): Record<string, ItemRatingSummary> {
+  const summaries: Record<string, ItemRatingSummary> = {};
+  for (const item of MENU_ITEMS) {
+    const list = itemReviewsStore[item.id];
+    if (list && list.length > 0) {
+      summaries[item.id] = getItemRatingSummary(item.id);
+    }
+  }
+  return summaries;
+}
+
+// Per-user Canteen Wallet Store (keyed by uppercase Roll No / Employee ID)
+const walletStore: Record<string, WalletAccount> = {
+  'GCETTS-CS24-109': {
+    rollNo: 'GCETTS-CS24-109',
+    balance: 250,
+    transactions: [
+      {
+        id: 'WTX-9001',
+        type: 'credit',
+        amount: 250,
+        title: 'Starter Canteen Wallet Balance',
+        methodLabel: 'Campus UPI Top-up',
+        createdAt: `Today, ${createSeedTime(140)}`,
+      },
+    ],
+  },
+  'GCETTS-FAC-014': {
+    rollNo: 'GCETTS-FAC-014',
+    balance: 500,
+    transactions: [
+      {
+        id: 'WTX-9002',
+        type: 'credit',
+        amount: 500,
+        title: 'Faculty Canteen Wallet Balance',
+        methodLabel: 'Campus Counter Recharge',
+        createdAt: `Today, ${createSeedTime(180)}`,
+      },
+    ],
+  },
+  'GCETTS-STF-032': {
+    rollNo: 'GCETTS-STF-032',
+    balance: 300,
+    transactions: [
+      {
+        id: 'WTX-9003',
+        type: 'credit',
+        amount: 300,
+        title: 'Staff Canteen Wallet Balance',
+        methodLabel: 'Campus UPI Top-up',
+        createdAt: `Today, ${createSeedTime(160)}`,
+      },
+    ],
+  },
+};
+
+function getOrCreateWallet(rawRollNo: string): WalletAccount {
+  const rollNo = rawRollNo.trim().toUpperCase() || 'CAMPUS-GUEST';
+  if (!walletStore[rollNo]) {
+    walletStore[rollNo] = {
+      rollNo,
+      balance: 200,
+      transactions: [
+        {
+          id: `WTX-${Math.floor(1000 + Math.random() * 8999)}`,
+          type: 'credit',
+          amount: 200,
+          title: 'Starter Canteen Wallet Credit',
+          methodLabel: 'Campus Onboarding Credit',
+          createdAt: `Today, ${createSeedTime(5)}`,
+        },
+      ],
+    };
+  }
+  return walletStore[rollNo];
+}
+
+function isItemInStock(id: string): boolean {
+  return !outOfStockIdsSet.has(id);
+}
+
+function getOutOfStockIds(): string[] {
+  return Array.from(outOfStockIdsSet);
+}
+
+function computeSlotsAvailability(): SlotAvailability[] {
+  const counts: Record<BreakSlotId, number> = {
+    express_15: 0,
+    break_1030: 0,
+    lunch_1230: 0,
+    lunch_1315: 0,
+    break_1530: 0,
+  };
+
+  for (const order of ordersStore) {
+    if (order.status === 'queued' || order.status === 'cooking') {
+      counts[order.slotId] = (counts[order.slotId] ?? 0) + 1;
+    }
+  }
+
+  return BREAK_SLOTS.map((slot) => {
+    const activeOrders = counts[slot.id] ?? 0;
+    let crowdLevel: CrowdLevel = 'low';
+    let crowdLabel = 'Low Crowd • 2 min wait';
+    let waitMinutes = 2;
+
+    if (activeOrders >= 7) {
+      crowdLevel = 'high';
+      crowdLabel = 'High Rush • 9 min wait';
+      waitMinutes = 9;
+    } else if (activeOrders >= 4) {
+      crowdLevel = 'medium';
+      crowdLabel = 'Filling Fast • 5 min wait';
+      waitMinutes = 5;
+    }
+
+    return {
+      ...slot,
+      activeOrders,
+      crowdLevel,
+      crowdLabel,
+      waitMinutes,
+    };
+  });
+}
+
+function generateOrderId(): string {
+  for (let i = 0; i < 20; i++) {
+    const candidate = `CB-${Math.floor(1000 + Math.random() * 8999)}`;
+    if (!ordersStore.some((o) => o.id === candidate)) {
+      return candidate;
+    }
+  }
+  return `CB-${Date.now().toString().slice(-4)}`;
+}
+
+function estimateComboPrepMins(itemIds: string[]): number {
+  const times = itemIds.map((id) => MENU_BY_ID[id]?.prepTimeMins ?? 3);
+  return times.length > 0 ? Math.max(...times) : 3;
+}
+
+function matchesDiet(isVeg: boolean, diet: DietaryFilter): boolean {
+  if (diet === 'veg') return isVeg;
+  if (diet === 'non_veg') return !isVeg;
+  return true;
+}
+
+function shuffleArray<T>(list: T[]): T[] {
+  const copy = [...list];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function makeComboOption(
+  title: string,
+  itemIds: string[],
+  budget: number,
+  note: string,
+  benefits: string[]
+): RecommendedComboOption | null {
+  const validIds = itemIds.filter((id) => Boolean(MENU_BY_ID[id]));
+  if (validIds.length === 0) return null;
+  const total = validIds.reduce((sum, id) => sum + MENU_BY_ID[id].price, 0);
+  if (total > budget) return null;
+  return {
+    title,
+    itemIds: validIds,
+    total,
+    totalPrepMins: estimateComboPrepMins(validIds),
+    note,
+    benefits,
+  };
+}
+
+function buildShuffledComboOptions(
+  budget: number,
+  craving: string,
+  diet: DietaryFilter = 'all',
+  primaryOption?: RecommendedComboOption
+): {
+  itemIds: string[];
+  total: number;
+  note: string;
+  benefits: string[];
+  options: RecommendedComboOption[];
+} {
+  const text = craving.toLowerCase();
+  const inferredVeg =
+    diet === 'veg' ||
+    (/veg|paneer|samosa|puri|chai|coffee|biscuit|cake|lime|ice|dessert/.test(text) &&
+      !/egg|chicken|fish|non-veg/.test(text));
+  const effectiveDiet: DietaryFilter =
+    diet === 'non_veg' ? 'non_veg' : inferredVeg ? 'veg' : 'all';
+
+  let available = MENU_ITEMS.filter(
+    (item) =>
+      item.price <= budget &&
+      isItemInStock(item.id) &&
+      matchesDiet(item.isVeg, effectiveDiet)
+  );
+  if (available.length === 0) {
+    available = MENU_ITEMS.filter((item) => item.price <= budget && isItemInStock(item.id));
+  }
+
+  const isDrinkOrSweet = (cat: string) =>
+    cat === 'soft_drinks' || cat === 'beverages' || cat === 'ice_cream' || cat === 'desserts';
+
+  // Build diverse popular buckets and Fisher-Yates shuffle each bucket every request
+  const popularMain = shuffleArray(
+    available.filter(
+      (i) =>
+        i.category === 'combos' ||
+        i.category === 'main_course' ||
+        i.category === 'curry' ||
+        i.category === 'starter'
+    )
+  );
+  const fastExpress = shuffleArray(available.filter((i) => i.prepTimeMins <= 4));
+  const sides = shuffleArray(available.filter((i) => isDrinkOrSweet(i.category)));
+  const curries = shuffleArray(available.filter((i) => i.category === 'curry'));
+  const breads = shuffleArray(
+    available.filter((i) => i.id === 'paratha_curry' || i.id === 'puri')
+  );
+  const prebuiltCombos = shuffleArray(available.filter((i) => i.category === 'combos'));
+
+  const options: RecommendedComboOption[] = [];
+  const seenKeys = new Set<string>();
+
+  const tryPush = (opt: RecommendedComboOption | null) => {
+    if (!opt || opt.itemIds.length === 0) return;
+    const key = [...opt.itemIds].sort().join('+');
+    if (seenKeys.has(key)) return;
+    seenKeys.add(key);
+    options.push(opt);
+  };
+
+  if (primaryOption) {
+    tryPush(primaryOption);
+  }
+
+  // Candidate 1: Student Saver Pre-built Combo + optional small side/drink
+  if (prebuiltCombos[0]) {
+    const base = prebuiltCombos[0];
+    const rem = budget - base.price;
+    const extra = sides.find((s) => s.price <= rem && s.id !== base.id);
+    const ids = extra ? [base.id, extra.id] : [base.id];
+    const prep = estimateComboPrepMins(ids);
+    tryPush(
+      makeComboOption(
+        'Campus Value Combo',
+        ids,
+        budget,
+        `Shuffled popular student combo ready in ~${prep} mins.`,
+        [
+          `Includes bundled canteen favourites ready in ~${prep} mins.`,
+          'Pre-bundled pricing saves money compared to single orders.',
+          'Ideal balanced pick within your campus budget.',
+        ]
+      )
+    );
+  }
+
+  // Candidate 2: Popular Main/Starter + Refreshing Drink / Ice Cream / Dessert
+  for (const main of popularMain.slice(0, 6)) {
+    if (options.length >= 4) break;
+    const rem = budget - main.price;
+    const side = sides.find((s) => s.price <= rem && s.id !== main.id);
+    const ids = side ? [main.id, side.id] : [main.id];
+    const prep = estimateComboPrepMins(ids);
+    tryPush(
+      makeComboOption(
+        side ? `${main.name.split(' ')[0]} & Refreshment` : `Popular ${main.name}`,
+        ids,
+        budget,
+        side
+          ? `${main.name} paired with ${side.name} for ₹${main.price + side.price}.`
+          : `Satisfying single favourite ready in ~${prep} mins.`,
+        [
+          `Freshly prepared in ~${prep} mins to fit campus schedules.`,
+          'Balances hearty energy with refreshing beverage or sweet finish.',
+          `Fits comfortably under your ₹${budget} cap.`,
+        ]
+      )
+    );
+  }
+
+  // Candidate 3: Curry + Paratha/Puri pairing if budget allows
+  if (options.length < 4 && curries[0]) {
+    const c = curries[0];
+    const b = breads.find((br) => br.price <= budget - c.price);
+    const ids = b ? [c.id, b.id] : [c.id];
+    const prep = estimateComboPrepMins(ids);
+    tryPush(
+      makeComboOption(
+        b ? 'Curry & Bread Pairing' : 'Fresh Kitchen Curry Pick',
+        ids,
+        budget,
+        b ? `Hot ${c.name} teamed up with ${b.name}.` : `Fresh ${c.name} from today's kettle.`,
+        [
+          `Warm homestyle curry prepared fresh in ~${prep} mins.`,
+          'Great comfort meal option for students, faculty & staff.',
+          'Provides steady energy for afternoon classes or office hours.',
+        ]
+      )
+    );
+  }
+
+  // Candidate 4: Ultra-fast 1-4 min Express Pick + second fast item
+  if (options.length < 4 && fastExpress[0]) {
+    const f1 = fastExpress[0];
+    const f2 = fastExpress.find((x) => x.id !== f1.id && x.price <= budget - f1.price);
+    const ids = f2 ? [f1.id, f2.id] : [f1.id];
+    const prep = estimateComboPrepMins(ids);
+    tryPush(
+      makeComboOption(
+        'Express Grab-and-Go',
+        ids,
+        budget,
+        `Quick ~${prep} min pickup option when rushing between sessions.`,
+        [
+          `Ready in ~${prep} mins — zero counter delay.`,
+          'Light, energising break pairing that keeps focus sharp.',
+          'Transparent canteen & MRP rates.',
+        ]
+      )
+    );
+  }
+
+  // Ensure up to 4 varied picks using any remaining shuffled combinations
+  const shuffledAll = shuffleArray(available);
+  for (let i = 0; i < shuffledAll.length && options.length < 4; i++) {
+    const first = shuffledAll[i];
+    const second = shuffledAll.find(
+      (cand) => cand.id !== first.id && first.price + cand.price <= budget
+    );
+    const ids = second ? [first.id, second.id] : [first.id];
+    const prep = estimateComboPrepMins(ids);
+    tryPush(
+      makeComboOption(
+        'Shuffled Canteen Favourite',
+        ids,
+        budget,
+        `Popular campus pick ready in ~${prep} mins.`,
+        [
+          `Prepared in ~${prep} mins for quick break turnaround.`,
+          'Freshly selected from popular in-stock items.',
+          `Fits within your ₹${budget} budget cleanly.`,
+        ]
+      )
+    );
+  }
+
+  const firstOpt = options[0] ?? {
+    title: 'Quick Campus Pick',
+    itemIds: [],
+    total: 0,
+    totalPrepMins: 3,
+    note: 'No in-stock items matched your exact budget.',
+    benefits: [
+      'Try increasing your budget slightly for more options.',
+      'Check Veg/Non-Veg filter settings on the menu.',
+      'Browse Special Combos for bundled student savings.',
+    ],
+  };
+
+  return {
+    itemIds: firstOpt.itemIds,
+    total: firstOpt.total,
+    note: firstOpt.note,
+    benefits: firstOpt.benefits,
+    options: options.slice(0, 4),
+  };
+}
+
+app.get('/api/health', (_req, res) => {
+  res.json({ ok: true });
+});
+
+app.get('/api/slots', (_req, res) => {
+  res.json({ slots: computeSlotsAvailability(), outOfStockIds: getOutOfStockIds() });
+});
+
+app.get('/api/stock', (_req, res) => {
+  res.json({ outOfStockIds: getOutOfStockIds() });
+});
+
+app.patch('/api/stock/:id', (req, res) => {
+  const id = req.params.id;
+  if (!MENU_BY_ID[id]) {
+    res.status(404).json({ error: 'Menu item not found.' });
+    return;
+  }
+  const inStock = req.body?.inStock;
+  if (typeof inStock !== 'boolean') {
+    res.status(400).json({ error: 'Boolean "inStock" field is required.' });
+    return;
+  }
+  if (inStock) {
+    outOfStockIdsSet.delete(id);
+  } else {
+    outOfStockIdsSet.add(id);
+  }
+  res.json({
+    id,
+    inStock,
+    outOfStockIds: getOutOfStockIds(),
+  });
+});
+
+app.get('/api/orders', (req, res) => {
+  const rollNo = typeof req.query.rollNo === 'string' ? req.query.rollNo.trim().toLowerCase() : '';
+  const slotId = typeof req.query.slotId === 'string' ? req.query.slotId.trim() : '';
+
+  let list = [...ordersStore];
+  if (rollNo) {
+    list = list.filter((order) => order.rollNo.toLowerCase() === rollNo);
+  }
+  if (slotId) {
+    list = list.filter((order) => order.slotId === slotId);
+  }
+
+  res.json({
+    orders: list,
+    slots: computeSlotsAvailability(),
+    outOfStockIds: getOutOfStockIds(),
+  });
+});
+
+app.get('/api/orders/:id', (req, res) => {
+  const id = req.params.id.replace(/^#/, '').toUpperCase();
+  const order = ordersStore.find((o) => o.id.toUpperCase() === id);
+  if (!order) {
+    res.status(404).json({ error: 'Order pass not found.' });
+    return;
+  }
+  res.json({ order });
+});
+
+app.get('/api/wallet/:rollNo', (req, res) => {
+  const rollNo = decodeURIComponent(req.params.rollNo || '').trim().toUpperCase();
+  if (!rollNo) {
+    res.status(400).json({ error: 'Roll Number or Employee ID is required.' });
+    return;
+  }
+  const wallet = getOrCreateWallet(rollNo);
+  res.json({ wallet });
+});
+
+app.post('/api/wallet/:rollNo/topup', (req, res) => {
+  const rollNo = decodeURIComponent(req.params.rollNo || '').trim().toUpperCase();
+  if (!rollNo) {
+    res.status(400).json({ error: 'Roll Number or Employee ID is required.' });
+    return;
+  }
+  const rawAmount = Math.round(Number(req.body?.amount));
+  if (!Number.isFinite(rawAmount) || rawAmount < 10 || rawAmount > 5000) {
+    res.status(400).json({ error: 'Top-up amount must be between ₹10 and ₹5,000.' });
+    return;
+  }
+  const methodLabel =
+    typeof req.body?.methodLabel === 'string' && req.body.methodLabel.trim()
+      ? req.body.methodLabel.trim().slice(0, 60)
+      : 'UPI Wallet Recharge';
+
+  const wallet = getOrCreateWallet(rollNo);
+  const nowStr = `Today, ${new Date().toLocaleTimeString('en-IN', {
+    hour: '2-digit',
+    minute: '2-digit',
+  })}`;
+
+  wallet.balance += rawAmount;
+  const tx: WalletTransaction = {
+    id: `WTX-${Math.floor(1000 + Math.random() * 8999)}`,
+    type: 'credit',
+    amount: rawAmount,
+    title: `Added ₹${rawAmount} to Wallet`,
+    methodLabel,
+    createdAt: nowStr,
+  };
+  wallet.transactions.unshift(tx);
+
+  res.status(200).json({ wallet, transaction: tx });
+});
+
+app.post('/api/orders', (req, res) => {
+  const studentName = typeof req.body?.studentName === 'string' ? req.body.studentName.trim() : '';
+  const rollNo = typeof req.body?.rollNo === 'string' ? req.body.rollNo.trim().toUpperCase() : '';
+  const department =
+    typeof req.body?.department === 'string' ? req.body.department.trim().toUpperCase() : 'GEN';
+  const memberType: CampusDesignation =
+    req.body?.memberType === 'professor' || req.body?.memberType === 'staff'
+      ? req.body.memberType
+      : 'student';
+  const orderMode: OrderMode = req.body?.orderMode === 'instant' ? 'instant' : 'class_preorder';
+  const requestedSlotId = (req.body?.slotId as BreakSlotId) || 'express_15';
+  const slot = BREAK_SLOT_BY_ID[requestedSlotId] ?? BREAK_SLOT_BY_ID.express_15;
+  const rawArrival = typeof req.body?.arrivalTime === 'string' ? req.body.arrivalTime.trim() : '';
+  const arrivalTime =
+    orderMode === 'instant' ? 'Waiting in Canteen' : rawArrival || slot.shortLabel;
+
+  const rawItems = Array.isArray(req.body?.items) ? req.body.items : [];
+  const paymentMethod =
+    req.body?.paymentMethod === 'wallet' || req.body?.paymentMethod === 'card'
+      ? req.body.paymentMethod
+      : 'upi';
+  const paymentMethodLabel =
+    typeof req.body?.paymentMethodLabel === 'string' && req.body.paymentMethodLabel.trim()
+      ? req.body.paymentMethodLabel.trim()
+      : 'UPI Instant Pay';
+  const transactionRef =
+    typeof req.body?.transactionRef === 'string' && req.body.transactionRef.trim()
+      ? req.body.transactionRef.trim()
+      : `TXN${Math.floor(10000000 + Math.random() * 89999999)}`;
+
+  if (!studentName || !rollNo) {
+    res.status(400).json({ error: 'Student Name and College Roll Number are required.' });
+    return;
+  }
+
+  if (orderMode === 'class_preorder' && !BREAK_SLOT_BY_ID[requestedSlotId]) {
+    res.status(400).json({ error: 'Please select a valid Break Slot for Class Pre-Order.' });
+    return;
+  }
+
+  const cleanItems: CanteenOrderItem[] = [];
+  for (const entry of rawItems) {
+    const id = typeof entry?.id === 'string' ? entry.id : '';
+    const qty = Math.max(0, Math.min(20, Math.round(Number(entry?.qty) || 0)));
+    if (MENU_BY_ID[id] && qty > 0) {
+      cleanItems.push({ id, qty });
+    }
+  }
+
+  if (cleanItems.length === 0) {
+    res.status(400).json({ error: 'Your order must include at least one valid menu item.' });
+    return;
+  }
+
+  const unavailableItems = cleanItems
+    .filter(({ id }) => !isItemInStock(id))
+    .map(({ id }) => MENU_BY_ID[id]?.name ?? id);
+
+  if (unavailableItems.length > 0) {
+    res.status(409).json({
+      error: `Out of Stock: ${unavailableItems.join(', ')}. Please remove unavailable items and try again.`,
+      outOfStockIds: getOutOfStockIds(),
+    });
+    return;
+  }
+
+  const orderTotal = calculateItemsTotal(cleanItems);
+  const nowStr = new Date().toLocaleTimeString('en-IN', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+  const orderId = generateOrderId();
+  let updatedWallet: WalletAccount | undefined;
+
+  if (paymentMethod === 'wallet') {
+    const wallet = getOrCreateWallet(rollNo);
+    if (wallet.balance < orderTotal) {
+      res.status(409).json({
+        error: `Insufficient Canteen Wallet balance (₹${wallet.balance}). Add ₹${
+          orderTotal - wallet.balance
+        } more or pay via UPI / Card.`,
+        wallet,
+      });
+      return;
+    }
+    wallet.balance -= orderTotal;
+    wallet.transactions.unshift({
+      id: `WTX-${Math.floor(1000 + Math.random() * 8999)}`,
+      type: 'debit',
+      amount: orderTotal,
+      title: `Paid for Order #${orderId}`,
+      methodLabel: 'Canteen Wallet',
+      orderId,
+      createdAt: `Today, ${nowStr}`,
+    });
+    updatedWallet = wallet;
+  }
+
+  const newOrder: CanteenOrder = {
+    id: orderId,
+    studentName,
+    rollNo,
+    department: department || 'GEN',
+    memberType,
+    orderMode,
+    arrivalTime,
+    slotId: orderMode === 'instant' ? 'express_15' : slot.id,
+    slotLabel: orderMode === 'instant' ? 'Instant Counter Pickup' : slot.label,
+    items: cleanItems,
+    total: orderTotal,
+    status: 'queued',
+    paymentMethodLabel,
+    transactionRef,
+    createdAt: `Today, ${nowStr}`,
+    updatedAt: `Today, ${nowStr}`,
+  };
+
+  ordersStore.unshift(newOrder);
+
+  res.status(201).json({
+    order: newOrder,
+    slots: computeSlotsAvailability(),
+    ...(updatedWallet ? { wallet: updatedWallet } : {}),
+  });
+});
+
+app.patch('/api/orders/:id/status', (req, res) => {
+  const id = req.params.id.replace(/^#/, '').toUpperCase();
+  const nextStatus = req.body?.status as OrderStatus;
+
+  if (!['queued', 'cooking', 'ready', 'collected'].includes(nextStatus)) {
+    res.status(400).json({ error: 'Invalid status. Must be queued, cooking, ready, or collected.' });
+    return;
+  }
+
+  const order = ordersStore.find((o) => o.id.toUpperCase() === id);
+  if (!order) {
+    res.status(404).json({ error: 'Order not found.' });
+    return;
+  }
+
+  order.status = nextStatus;
+  order.updatedAt = `Today, ${new Date().toLocaleTimeString('en-IN', {
+    hour: '2-digit',
+    minute: '2-digit',
+  })}`;
+
+  res.json({
+    order,
+    slots: computeSlotsAvailability(),
+  });
+});
+
+// Anonymous Feedback Routes (zero student identity fields accepted or exposed)
+app.get('/api/feedback', (req, res) => {
+  const category = typeof req.query.category === 'string' ? req.query.category.trim() : '';
+  const status = typeof req.query.status === 'string' ? req.query.status.trim() : '';
+
+  let reports = [...feedbackStore];
+  if (category && VALID_FEEDBACK_CATEGORIES.includes(category as FeedbackCategory)) {
+    reports = reports.filter((r) => r.category === category);
+  }
+  if (status && VALID_FEEDBACK_STATUSES.includes(status as FeedbackStatus)) {
+    reports = reports.filter((r) => r.status === status);
+  }
+
+  res.json({
+    reports,
+    summary: computeFeedbackSummary(),
+  });
+});
+
+app.get('/api/feedback/track/:id', (req, res) => {
+  const id = req.params.id.replace(/^#/, '').trim().toUpperCase();
+  const report = feedbackStore.find((f) => f.id.toUpperCase() === id);
+  if (!report) {
+    res.status(404).json({ error: 'Anonymous report code not found.' });
+    return;
+  }
+  res.json({ report });
+});
+
+app.post('/api/feedback', (req, res) => {
+  const category = req.body?.category as FeedbackCategory;
+  const severity = (req.body?.severity as FeedbackSeverity) || 'medium';
+  const rawArea = typeof req.body?.areaOrItem === 'string' ? req.body.areaOrItem.trim() : '';
+  const rawHappenedAt = typeof req.body?.happenedAt === 'string' ? req.body.happenedAt.trim() : '';
+  const rawDescription =
+    typeof req.body?.description === 'string' ? req.body.description.trim() : '';
+
+  if (!VALID_FEEDBACK_CATEGORIES.includes(category)) {
+    res.status(400).json({ error: 'Please select a valid issue category.' });
+    return;
+  }
+  if (!VALID_FEEDBACK_SEVERITIES.includes(severity)) {
+    res.status(400).json({ error: 'Please select a valid severity level.' });
+    return;
+  }
+  if (rawDescription.length < 10) {
+    res.status(400).json({
+      error: 'Please describe the issue in at least 10 characters so the canteen team can fix it.',
+    });
+    return;
+  }
+
+  const nowStr = `Today, ${new Date().toLocaleTimeString('en-IN', {
+    hour: '2-digit',
+    minute: '2-digit',
+  })}`;
+
+  const report: AnonymousFeedback = {
+    id: generateFeedbackId(),
+    category,
+    severity,
+    areaOrItem: rawArea.slice(0, 80) || 'General Canteen Counter',
+    happenedAt: rawHappenedAt.slice(0, 60) || 'Recent Visit',
+    description: rawDescription.slice(0, 1000),
+    status: 'new',
+    createdAt: nowStr,
+    updatedAt: nowStr,
+  };
+
+  feedbackStore.unshift(report);
+
+  res.status(201).json({
+    report,
+    summary: computeFeedbackSummary(),
+  });
+});
+
+app.patch('/api/feedback/:id/status', (req, res) => {
+  const id = req.params.id.replace(/^#/, '').trim().toUpperCase();
+  const nextStatus = req.body?.status as FeedbackStatus;
+  const rawNote =
+    typeof req.body?.authorityNote === 'string' ? req.body.authorityNote.trim().slice(0, 240) : '';
+
+  if (!VALID_FEEDBACK_STATUSES.includes(nextStatus)) {
+    res.status(400).json({ error: 'Invalid status. Must be new, under_review, or resolved.' });
+    return;
+  }
+
+  const report = feedbackStore.find((f) => f.id.toUpperCase() === id);
+  if (!report) {
+    res.status(404).json({ error: 'Feedback report not found.' });
+    return;
+  }
+
+  report.status = nextStatus;
+  if (rawNote) {
+    report.authorityNote = rawNote;
+  }
+  report.updatedAt = `Today, ${new Date().toLocaleTimeString('en-IN', {
+    hour: '2-digit',
+    minute: '2-digit',
+  })}`;
+
+  res.json({
+    report,
+    summary: computeFeedbackSummary(),
+  });
+});
+
+// Item Ratings & Student Feedback Routes
+app.get('/api/reviews', (_req, res) => {
+  res.json({ summaries: getAllReviewSummaries() });
+});
+
+app.get('/api/reviews/:itemId', (req, res) => {
+  const itemId = req.params.itemId;
+  if (!MENU_BY_ID[itemId]) {
+    res.status(404).json({ error: 'Menu item not found.' });
+    return;
+  }
+  const reviews = itemReviewsStore[itemId] ?? [];
+  res.json({
+    itemId,
+    summary: getItemRatingSummary(itemId),
+    reviews,
+  });
+});
+
+app.post('/api/reviews/:itemId', (req, res) => {
+  const itemId = req.params.itemId;
+  if (!MENU_BY_ID[itemId]) {
+    res.status(404).json({ error: 'Menu item not found.' });
+    return;
+  }
+
+  const rawRating = Math.round(Number(req.body?.rating));
+  if (!Number.isFinite(rawRating) || rawRating < 1 || rawRating > 5) {
+    res.status(400).json({ error: 'Rating must be between 1 and 5 stars.' });
+    return;
+  }
+
+  const isAnonymous = Boolean(req.body?.isAnonymous);
+  const rawName = typeof req.body?.authorName === 'string' ? req.body.authorName.trim() : '';
+  const rawDept = typeof req.body?.department === 'string' ? req.body.department.trim() : '';
+  const firstName = rawName.split(/\s+/)[0] || 'Student';
+  const authorLabel = isAnonymous
+    ? 'Anonymous Student'
+    : rawDept
+      ? `${firstName} • ${rawDept.toUpperCase()}`
+      : firstName;
+
+  const rawComment = typeof req.body?.comment === 'string' ? req.body.comment.trim() : '';
+  if (rawComment.length < 3) {
+    res.status(400).json({ error: 'Please share a short comment (at least 3 characters).' });
+    return;
+  }
+
+  const nowStr = `Today, ${new Date().toLocaleTimeString('en-IN', {
+    hour: '2-digit',
+    minute: '2-digit',
+  })}`;
+
+  const review: ItemReview = {
+    id: `REV-${Math.floor(1000 + Math.random() * 8999)}`,
+    itemId,
+    authorLabel: authorLabel.slice(0, 50),
+    rating: rawRating,
+    comment: rawComment.slice(0, 400),
+    createdAt: nowStr,
+  };
+
+  if (!itemReviewsStore[itemId]) {
+    itemReviewsStore[itemId] = [];
+  }
+  itemReviewsStore[itemId].unshift(review);
+
+  res.status(201).json({
+    review,
+    summary: getItemRatingSummary(itemId),
+    reviews: itemReviewsStore[itemId],
+  });
+});
+
+async function handleRecommendCombo(req: express.Request, res: express.Response) {
+  const rawBudget = Number(req.body?.budget);
+  const budget = Number.isFinite(rawBudget) ? Math.max(5, Math.min(1000, Math.round(rawBudget))) : 100;
+  const craving =
+    typeof req.body?.craving === 'string'
+      ? req.body.craving.trim()
+      : typeof req.body?.preference === 'string'
+        ? req.body.preference.trim()
+        : '';
+  const diet: DietaryFilter =
+    req.body?.diet === 'veg' ? 'veg' : req.body?.diet === 'non_veg' ? 'non_veg' : 'all';
+
+  if (!ai) {
+    const fallback = buildShuffledComboOptions(budget, craving, diet);
+    res.json({
+      budget,
+      ...fallback,
+      totalPrepMins: estimateComboPrepMins(fallback.itemIds),
+      source: 'fallback',
+    });
+    return;
+  }
+
+  const availableMenu = shuffleArray(
+    MENU_ITEMS.filter((item) => isItemInStock(item.id) && matchesDiet(item.isVeg, diet))
+  );
+  if (availableMenu.length === 0) {
+    res.status(503).json({
+      error: 'All matching canteen items are currently marked Out of Stock.',
+    });
+    return;
+  }
+
+  const menuCatalog = availableMenu
+    .map(
+      (item) =>
+        `- id: "${item.id}", name: "${item.name}", dietary: "${item.isVeg ? 'Veg' : 'Non-Veg'}", price: ₹${item.price}${item.mrp ? ` (MRP ₹${item.mrp})` : ''}, prepTime: ${item.prepTimeMins} mins, category: "${item.category}", tag: "${item.tag}", desc: "${item.description}"`
+    )
+    .join('\n');
+
+  const dietNote =
+    diet === 'veg'
+      ? 'STRICTLY VEGETARIAN (only pick dietary: "Veg" items).'
+      : diet === 'non_veg'
+        ? 'PREFER NON-VEG ITEMS (highlight egg/fish/chicken options from dietary: "Non-Veg").'
+        : 'Any Veg or Non-Veg items matching the craving.';
+
+  const prompt = `You are a College Canteen Meal Planner & Time-Saver Assistant for আবর্তন (GCETTS College Canteen).
+Only recommend combos from this official menu below:
+${menuCatalog}
+
+Student's budget: ₹${budget}
+Dietary preference: ${dietNote}
+Student's preference / break-time constraint: "${craving || 'A balanced, fast-prep campus meal within budget'}"
+
+Instructions:
+1. Only pick item IDs that exist in the menu above.
+2. Total cost of all selected item IDs MUST be strictly <= ₹${budget} (duplicate IDs are allowed if multiple units fit the budget).
+3. Pay close attention to prepTime (in minutes)! If the student mentions a short break (e.g., 5-min, 10-min, 15-min break, urgent, or fastest), prioritize items with the lowest prepTime (1–4 mins) so they never miss class.
+4. Provide a concise 1-sentence combo summary ("summary") and EXACTLY 3 short bullet points ("benefits") explaining the brief nutrition, energy, and time-saving benefit of this combo (max 12 words per bullet).`;
+
+  try {
+    const modelsToTry = ['gemini-3.8-flash', 'gemini-3.5-flash'];
+    let response: Awaited<ReturnType<typeof ai.models.generateContent>> | null = null;
+
+    for (const model of modelsToTry) {
+      try {
+        response = await ai.models.generateContent({
+          model,
+          contents: prompt,
+          config: {
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                itemIds: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
+                  description: 'Array of menu item IDs selected for the combo.',
+                },
+                summary: {
+                  type: Type.STRING,
+                  description: 'Short 1-sentence summary of why this combo matches the budget and time constraint.',
+                },
+                benefits: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
+                  description: 'Exactly 3 short bullet points detailing nutrition, energy, and prep-speed benefits.',
+                },
+              },
+              required: ['itemIds', 'summary', 'benefits'],
+            },
+          },
+        });
+        break;
+      } catch {
+        // Try next model or fall back cleanly below
+      }
+    }
+
+    if (!response) {
+      const fallback = buildShuffledComboOptions(budget, craving, diet);
+      res.json({
+        budget,
+        ...fallback,
+        totalPrepMins: estimateComboPrepMins(fallback.itemIds),
+        source: 'fallback',
+      });
+      return;
+    }
+
+    const parsed = JSON.parse((response.text ?? '{}').trim()) as {
+      itemIds?: string[];
+      summary?: string;
+      benefits?: string[];
+    };
+
+    const validIds = (parsed.itemIds ?? []).filter(
+      (id) =>
+        Boolean(MENU_BY_ID[id]) &&
+        isItemInStock(id) &&
+        matchesDiet(MENU_BY_ID[id].isVeg, diet)
+    );
+    const boundedIds: string[] = [];
+    let runningTotal = 0;
+
+    for (const id of validIds) {
+      const price = MENU_BY_ID[id].price;
+      if (runningTotal + price <= budget) {
+        boundedIds.push(id);
+        runningTotal += price;
+      }
+    }
+
+    if (boundedIds.length === 0) {
+      const fallback = buildShuffledComboOptions(budget, craving, diet);
+      res.json({
+        budget,
+        ...fallback,
+        totalPrepMins: estimateComboPrepMins(fallback.itemIds),
+        source: 'fallback',
+      });
+      return;
+    }
+
+    const rawBenefits = Array.isArray(parsed.benefits)
+      ? parsed.benefits
+          .map((b) => (typeof b === 'string' ? b.replace(/^[-•*\s]+/, '').trim() : ''))
+          .filter(Boolean)
+          .slice(0, 3)
+      : [];
+
+    const fallbackBenefits = [
+      'Balanced campus energy to keep you focused through classes.',
+      'Freshly prepared canteen pairing tailored to your campus budget.',
+      'Supports hydration and steady stamina without mid-day fatigue.',
+    ];
+
+    const benefits =
+      rawBenefits.length === 3
+        ? rawBenefits
+        : [...rawBenefits, ...fallbackBenefits].slice(0, 3);
+
+    const primaryOption: RecommendedComboOption = {
+      title: 'AI Top Pick',
+      itemIds: boundedIds,
+      total: runningTotal,
+      totalPrepMins: estimateComboPrepMins(boundedIds),
+      note: parsed.summary || 'Freshly paired from the আবর্তন kitchen.',
+      benefits,
+    };
+
+    const multi = buildShuffledComboOptions(budget, craving, diet, primaryOption);
+
+    res.json({
+      budget,
+      itemIds: boundedIds,
+      total: runningTotal,
+      totalPrepMins: estimateComboPrepMins(boundedIds),
+      note: primaryOption.note,
+      benefits,
+      options: multi.options,
+      source: 'gemini',
+    });
+  } catch {
+    const fallback = buildShuffledComboOptions(budget, craving, diet);
+    res.json({
+      budget,
+      ...fallback,
+      totalPrepMins: estimateComboPrepMins(fallback.itemIds),
+      source: 'fallback',
+    });
+  }
+}
+
+app.post('/api/recommend', handleRecommendCombo);
+app.post('/api/suggest-combo', handleRecommendCombo);
+
+async function startServer() {
+  const isProd = process.env.NODE_ENV === 'production';
+
+  if (!isProd) {
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distPath = path.resolve(__dirname, 'dist');
+    const assetsPath = path.resolve(__dirname, 'src', 'assets');
+    app.use('/src/assets', express.static(assetsPath));
+    app.use(express.static(distPath));
+    app.get('*', (_req, res) => {
+      res.sendFile(path.join(distPath, 'index.html'));
+    });
+  }
+
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`আবর্তন GCETTS Canteen server running on http://0.0.0.0:${PORT}`);
+  });
+}
+
+startServer();

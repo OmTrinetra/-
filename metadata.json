@@ -1,0 +1,6 @@
+{
+  "name": "আবর্তন — GCETTS Official Canteen",
+  "description": "Official canteen ordering and AI meal planner for GCETTS (আবর্তন) with instant digital billing and QR meal tickets.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

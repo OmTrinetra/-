@@ -1,0 +1,806 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>আবর্তন — Official Canteen of GCETTS</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            obsidian: '#0E0C0A',
+            'obsidian-card': '#171411',
+            'obsidian-elevated': '#211C17',
+            'gold-primary': '#E2B455',
+            'gold-hover': '#D1A03E',
+            'gold-soft': '#F5D68E',
+            'amber-accent': '#E58E26',
+            'cream-text': '#FAF6EE',
+            'muted-sand': '#B8AFA2',
+            'glass-border': '#2E2821',
+            'paid-green': '#22C55E',
+            'paid-bg': '#0F291A',
+          },
+          fontFamily: {
+            serif: ['"Playfair Display"', '"Noto Sans Bengali"', 'serif'],
+            bengali: ['"Noto Sans Bengali"', '"Plus Jakarta Sans"', 'sans-serif'],
+            sans: ['"Plus Jakarta Sans"', '"Noto Sans Bengali"', 'sans-serif'],
+            mono: ['"IBM Plex Mono"', 'monospace'],
+          },
+          fontSize: {
+            'hero-display': ['44px', { lineHeight: '1.12', letterSpacing: '-0.02em', fontWeight: '700' }],
+            'hero-display-mobile': ['30px', { lineHeight: '1.18', letterSpacing: '-0.01em', fontWeight: '700' }],
+            'section-title': ['28px', { lineHeight: '1.25', letterSpacing: '-0.01em', fontWeight: '700' }],
+            'card-title': ['17px', { lineHeight: '1.35', fontWeight: '600' }],
+            'body-md': ['14px', { lineHeight: '1.5', fontWeight: '400' }],
+            'body-sm': ['12px', { lineHeight: '1.45', fontWeight: '400' }],
+            'label-md': ['13px', { lineHeight: '1.3', fontWeight: '600' }],
+            'mono-md': ['14px', { lineHeight: '1.3', fontWeight: '600' }],
+          },
+        },
+      },
+    };
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&amp;family=Noto+Sans+Bengali:wght@400;500;600;700&amp;family=Playfair+Display:ital,wght@0,600;0,700;1,600&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    dialog::backdrop {
+      background: rgba(8, 7, 6, 0.78);
+    }
+  </style>
+</head>
+<body class="bg-obsidian text-cream-text font-sans antialiased">
+  <div class="min-h-screen flex flex-col">
+
+    <!-- Luxury Top Navigation -->
+    <header class="sticky top-0 z-30 bg-obsidian/95 border-b border-glass-border">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-4">
+        <!-- Official GCETTS আবর্তন Logo -->
+        <a href="#top" class="flex items-center gap-3 shrink-0">
+          <div class="w-11 h-11 rounded-full border border-gold-primary bg-obsidian-elevated flex items-center justify-center shrink-0 shadow-sm">
+            <svg width="28" height="28" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+              <circle cx="18" cy="18" r="15.5" stroke="#E2B455" stroke-width="1.2" stroke-dasharray="2 2"></circle>
+              <path d="M9 22 C9 15, 27 15, 27 22 Z" stroke="#E2B455" stroke-width="1.5" fill="none"></path>
+              <circle cx="18" cy="13" r="1.6" fill="#E2B455"></circle>
+              <path d="M7 24.5 H29" stroke="#E2B455" stroke-width="1.5" stroke-linecap="round"></path>
+              <text x="18" y="21" text-anchor="middle" fill="#FAF6EE" font-size="8.5" font-family="Noto Sans Bengali, sans-serif" font-weight="700">আ</text>
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-bengali text-[20px] leading-none font-bold text-gold-primary">আবর্তন</span>
+              <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full border border-gold-primary/40 bg-obsidian-elevated text-gold-soft text-[11px] font-semibold tracking-wide">GCETTS OFFICIAL CANTEEN</span>
+            </div>
+            <p class="font-bengali text-body-sm text-muted-sand mt-0.5">ফিরে আসুক বারবার, ফেলে যাওয়া দিনগুলো</p>
+          </div>
+        </a>
+
+        <!-- Center Nav Links -->
+        <nav class="hidden md:flex items-center gap-6 text-label-md text-muted-sand">
+          <a href="#menu-section" class="text-gold-primary">Menu</a>
+          <a href="#ai-assistant" class="hover:text-cream-text transition-colors">AI Planner</a>
+          <a href="#heritage-strip" class="hover:text-cream-text transition-colors">GCETTS Heritage</a>
+        </nav>
+
+        <!-- Right Action -->
+        <div class="flex items-center gap-2.5 shrink-0">
+          <button type="button" id="header-bill-btn" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-gold-primary text-obsidian font-label text-label-md hover:bg-gold-hover transition-colors">
+            <span class="material-symbols-outlined text-[17px]" aria-hidden="true">receipt_long</span>
+            <span>View Bill</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main id="top" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 pb-28 lg:pb-10 flex flex-col gap-8">
+
+      <!-- Luxury Restaurant Hero Section -->
+      <section class="rounded-2xl border border-glass-border bg-obsidian-card overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-center">
+        <div class="lg:col-span-6 p-6 sm:p-10 flex flex-col gap-4">
+          <div class="inline-flex items-center gap-2 self-start px-3 py-1 rounded-full border border-gold-primary/40 bg-obsidian-elevated">
+            <span class="w-2 h-2 rounded-full bg-gold-primary"></span>
+            <span class="text-[11px] font-semibold tracking-widest uppercase text-gold-soft">Official Canteen of GCETTS</span>
+          </div>
+
+          <h1 class="font-serif text-hero-display-mobile sm:text-hero-display text-cream-text text-balance">
+            <span class="font-bengali text-gold-primary">আবর্তন</span> — Freshly Crafted Campus Dining
+          </h1>
+
+          <p class="font-bengali text-[16px] text-gold-soft italic">
+            “ফিরে আসুক বারবার, ফেলে যাওয়া দিনগুলো”
+          </p>
+
+          <p class="text-body-md text-muted-sand max-w-prose text-pretty">
+            Order signature biryanis, homestyle platters, crispy dosas, and chilled brews directly from your phone. Pay seamlessly and collect your instant digital bill.
+          </p>
+
+          <div class="flex flex-wrap items-center gap-3 pt-1">
+            <a href="#menu-section" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-gold-primary text-obsidian font-label text-label-md hover:bg-gold-hover transition-colors">
+              <span>Explore Menu</span>
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+            </a>
+            <span class="font-mono text-body-sm text-muted-sand px-3 py-2 rounded-full border border-glass-border bg-obsidian-elevated">
+              Open • 8:30 AM – 8:30 PM
+            </span>
+          </div>
+        </div>
+
+        <div class="lg:col-span-6 h-64 sm:h-80 lg:h-full relative">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrCjVw2RzSrC8RnOYTumpcZphKAMTBP77MPgQMOsMYtNdxATV8iRUvcyU8F9Xoln6mAYRDU3zzD98vmuqwkNfDL9e8IVYYpVVrhVueyzfptXqxQ6y06JQ8zhBDeRtAt2YuaWhnyUVf1JTr7zdPYtdtH9ewuuOfEVxTealk8bB1oCj2kDvknXC8l4Jy7B_ccAWuV5uMWLVJbTpmWpjLVCkCyxUUHpLU7QwRmrvbjuA5lRIJkdTo5c_ETPHhLNZ7g" alt="College students chilling together in আবর্তন canteen" class="w-full h-full object-cover" data-stitch-original-src="12d939e8add661a7===../../images/hero_canteen_chill.jpg">
+          <div class="absolute inset-0 bg-gradient-to-r from-obsidian-card/70 via-transparent to-transparent lg:block hidden"></div>
+        </div>
+      </section>
+
+      <!-- Heritage & Feature Strip (Matching Luxury Restaurant Reference) -->
+      <section id="heritage-strip" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div class="rounded-xl border border-glass-border bg-obsidian-card p-4 flex items-center gap-3">
+          <span class="material-symbols-outlined text-[24px] text-gold-primary shrink-0" aria-hidden="true">verified</span>
+          <div>
+            <p class="text-label-md text-cream-text">GCETTS Official</p>
+            <p class="text-body-sm text-muted-sand">Campus-verified kitchen</p>
+          </div>
+        </div>
+        <div class="rounded-xl border border-glass-border bg-obsidian-card p-4 flex items-center gap-3">
+          <span class="material-symbols-outlined text-[24px] text-gold-primary shrink-0" aria-hidden="true">restaurant</span>
+          <div>
+            <p class="text-label-md text-cream-text">Freshly Prepared</p>
+            <p class="text-body-sm text-muted-sand">Hygienic daily batches</p>
+          </div>
+        </div>
+        <div class="rounded-xl border border-glass-border bg-obsidian-card p-4 flex items-center gap-3">
+          <span class="material-symbols-outlined text-[24px] text-gold-primary shrink-0" aria-hidden="true">currency_rupee</span>
+          <div>
+            <p class="text-label-md text-cream-text">Student Pricing</p>
+            <p class="text-body-sm text-muted-sand">Transparent ₹ menu</p>
+          </div>
+        </div>
+        <div class="rounded-xl border border-glass-border bg-obsidian-card p-4 flex items-center gap-3">
+          <span class="material-symbols-outlined text-[24px] text-gold-primary shrink-0" aria-hidden="true">qr_code_2</span>
+          <div>
+            <p class="text-label-md text-cream-text">Instant Digital Bill</p>
+            <p class="text-body-sm text-muted-sand">Skip counter queues</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- AI Meal Assistant Bar (Glassmorphic Dark Amber Style) -->
+      <section id="ai-assistant" class="rounded-xl border border-glass-border bg-obsidian-elevated p-4 sm:p-5">
+        <form id="ai-form" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+          <label class="md:col-span-3 flex flex-col gap-1">
+            <span class="text-body-sm font-semibold text-gold-soft">Your Budget (₹)</span>
+            <div class="relative flex items-center">
+              <span class="absolute left-3 text-gold-primary font-semibold">₹</span>
+              <input id="ai-budget" type="number" min="15" max="500" value="100" class="w-full rounded-lg border border-glass-border bg-obsidian pl-8 pr-3 py-2 text-body-md text-cream-text tabular-nums focus:border-gold-primary focus:outline-none focus:ring-2 focus:ring-gold-primary/40">
+            </div>
+          </label>
+          <label class="md:col-span-6 flex flex-col gap-1">
+            <span class="text-body-sm font-semibold text-gold-soft">AI Meal Assistant — What are you craving?</span>
+            <input id="ai-pref" type="text" value="Fish rice meal with tea and cake" placeholder="e.g. Puri curry, egg toast, chicken rice meal..." class="w-full rounded-lg border border-glass-border bg-obsidian px-3 py-2 text-body-md text-cream-text placeholder:text-muted-sand focus:border-gold-primary focus:outline-none focus:ring-2 focus:ring-gold-primary/40">
+          </label>
+          <div class="md:col-span-3">
+            <button type="submit" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-gold-primary text-obsidian font-label text-label-md hover:bg-gold-hover transition-colors">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">auto_awesome</span>
+              <span>Suggest Combo</span>
+            </button>
+          </div>
+        </form>
+        <div class="mt-3 pt-3 border-t border-glass-border flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <p id="ai-output" class="text-body-sm text-muted-sand">
+            Recommended within <span class="text-cream-text font-semibold tabular-nums">₹100</span>: <span class="text-gold-soft font-semibold">Fish Rice Meal (₹75)</span> + <span class="text-gold-soft font-semibold">Tea, Biscuits &amp; Cake (₹20)</span> = <span class="text-gold-primary font-semibold tabular-nums">₹95</span>
+          </p>
+          <button type="button" id="ai-add-btn" class="self-start sm:self-auto px-3 py-1 rounded-full border border-gold-primary text-gold-primary text-body-sm font-semibold hover:bg-gold-primary hover:text-obsidian transition-colors">
+            + Add Suggested
+          </button>
+        </div>
+      </section>
+
+      <!-- Menu Grid (Left 8) + Sticky Order & Bill Summary (Right 4) -->
+      <div id="menu-section" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- Menu Catalog -->
+        <section class="lg:col-span-8 flex flex-col gap-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <span class="text-[11px] font-semibold tracking-widest uppercase text-gold-primary">Our Canteen Menu</span>
+              <h2 class="font-serif text-section-title text-cream-text">Taste the Best of আবর্তন</h2>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" data-cat="all" class="cat-btn px-3.5 py-1.5 rounded-full bg-gold-primary text-obsidian text-body-sm font-semibold">All</button>
+              <button type="button" data-cat="snacks" class="cat-btn px-3.5 py-1.5 rounded-full border border-glass-border bg-obsidian-card text-muted-sand text-body-sm font-semibold hover:border-gold-primary">Small Meals &amp; Snacks</button>
+              <button type="button" data-cat="meals" class="cat-btn px-3.5 py-1.5 rounded-full border border-glass-border bg-obsidian-card text-muted-sand text-body-sm font-semibold hover:border-gold-primary">Full Rice Meals</button>
+              <button type="button" data-cat="bakery" class="cat-btn px-3.5 py-1.5 rounded-full border border-glass-border bg-obsidian-card text-muted-sand text-body-sm font-semibold hover:border-gold-primary">Tea, Drinks &amp; Juices</button>
+            </div>
+          </div>
+
+          <!-- Food Cards Grid -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 items-stretch">
+
+            <!-- Item 1: Puri 1 Plate (4 pcs) with Curry -->
+            <article data-cat="snacks" class="menu-card h-full rounded-xl border border-glass-border bg-obsidian-card overflow-hidden flex flex-col justify-between hover:border-gold-primary/70 transition-colors">
+              <div>
+                <div class="relative">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrDK1kbtSkHnAyFLU_GWJMpf90681IHw8TM9w0eAlC9dkED_3bfllwJQZaUwxmZNKaOosMWHAqQBQApK1iq1P_dph6IKvb-kWaoeBrP8QyG-ehcnF_7nYcsHi9TgIZH192wUrRgeZUkam0o1qiMT-zUiybdDocPjXa6IgJ5Pau62xQz1aFtFTyHJ9c4-Mj2Huf1DWwC8CN8wKNbcDz3AN15MgYpG01b3ecULKpGitANCWwo2nq-Aei0QGQ" alt="Puri 1 Plate (4 pcs) with Curry" class="w-full h-44 object-cover" data-stitch-original-src="e7b44c4116ecda9a===../../images/dark_puri_curry.jpg">
+                  <span class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-obsidian/85 border border-glass-border text-[11px] font-semibold text-paid-green">Pure Veg</span>
+                </div>
+                <div class="p-4 flex flex-col gap-1">
+                  <h3 class="font-serif text-card-title text-cream-text">Puri 1 Plate (4 pcs) &amp; Curry</h3>
+                  <p class="text-body-sm text-muted-sand">Four hot puffed puris served with homestyle spiced aloo curry.</p>
+                </div>
+              </div>
+              <footer class="px-4 pb-4 pt-2 flex items-center justify-between">
+                <span class="text-[18px] font-bold text-gold-primary tabular-nums">₹20</span>
+                <button type="button" data-add="puri" aria-label="Add Puri 1 Plate (4 pcs) with Curry" class="add-item-btn w-9 h-9 rounded-full bg-gold-primary text-obsidian flex items-center justify-center hover:bg-gold-hover transition-colors">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">add</span>
+                </button>
+              </footer>
+            </article>
+
+            <!-- Item 2: Egg Toast -->
+            <article data-cat="snacks" class="menu-card h-full rounded-xl border border-glass-border bg-obsidian-card overflow-hidden flex flex-col justify-between hover:border-gold-primary/70 transition-colors">
+              <div>
+                <div class="relative">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrBFrQ95eWNGW7KH6b36lWEo-baSikfGzb-g4yo7PbZGXvdtA0V7sV4ruPgyXeqBnwcpIOdRWPB58aj88_69rH1-wQ47t0nwL2fm2DqvC9mgGCxIT4TcCmeGN4XYeTn2AqW8PmWbqJGPDx5M0YaOEBnYrcIFbTXgmBxK0VHMohSmNpqVsLiYN46jOGV5iZ9VpIqGx821klWgoTsWuK0nOxFDb-Rel6ql_Wq9lfGLtXi67A4en8883dwCzQ" alt="Egg Toast" class="w-full h-44 object-cover" data-stitch-original-src="e6f975424d3873eb===../../images/dark_egg_toast.jpg">
+                  <span class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-obsidian/85 border border-glass-border text-[11px] font-semibold text-gold-soft">Quick Bite</span>
+                </div>
+                <div class="p-4 flex flex-col gap-1">
+                  <h3 class="font-serif text-card-title text-cream-text">Egg Toast (2 pcs)</h3>
+                  <p class="text-body-sm text-muted-sand">Crispy pan-toasted bread dipped in spiced beaten egg &amp; pepper.</p>
+                </div>
+              </div>
+              <footer class="px-4 pb-4 pt-2 flex items-center justify-between">
+                <span class="text-[18px] font-bold text-gold-primary tabular-nums">₹25</span>
+                <button type="button" data-add="egg_toast" aria-label="Add Egg Toast" class="add-item-btn w-9 h-9 rounded-full bg-gold-primary text-obsidian flex items-center justify-center hover:bg-gold-hover transition-colors">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">add</span>
+                </button>
+              </footer>
+            </article>
+
+            <!-- Item 3: Veg & Egg Sandwich -->
+            <article data-cat="snacks" class="menu-card h-full rounded-xl border border-glass-border bg-obsidian-card overflow-hidden flex flex-col justify-between hover:border-gold-primary/70 transition-colors">
+              <div>
+                <div class="relative">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrCq-zulJjLLNG1oMmPBYnSqwS4k5ZEApuvuQNNHgCqs8ai2_hhqLkvo5mn1uga3oc3Mtx1WYgwZU_443PmS7zXVzyM_gzSy-bICGkgqzh0-IV-m67tU1nm4WzmRoLzjk8RPqUxQS5O5ON6eViW6bj-cUOx_AUuYsxPYRgN367cqlcI6gW0yx-MKXMWuUemh4VnnfjTKjEzASMwzG5iOl1aER4omZJOlnKSO7xnNDWUQzgeixJGVdu5q" alt="Club Sandwich" class="w-full h-44 object-cover" data-stitch-original-src="6d66e9ddeb9715f0===../../images/dark_sandwich.jpg">
+                  <span class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-obsidian/85 border border-glass-border text-[11px] font-semibold text-paid-green">Veg / Egg</span>
+                </div>
+                <div class="p-4 flex flex-col gap-1">
+                  <h3 class="font-serif text-card-title text-cream-text">Canteen Club Sandwich</h3>
+                  <p class="text-body-sm text-muted-sand">Toasted bread layered with spiced potato, cucumber &amp; tomato.</p>
+                </div>
+              </div>
+              <footer class="px-4 pb-4 pt-2 flex items-center justify-between">
+                <span class="text-[18px] font-bold text-gold-primary tabular-nums">₹30</span>
+                <button type="button" data-add="sandwich" aria-label="Add Canteen Club Sandwich" class="add-item-btn w-9 h-9 rounded-full bg-gold-primary text-obsidian flex items-center justify-center hover:bg-gold-hover transition-colors">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">add</span>
+                </button>
+              </footer>
+            </article>
+
+            <!-- Item 4: Chicken Pakora -->
+            <article data-cat="snacks" class="menu-card h-full rounded-xl border border-glass-border bg-obsidian-card overflow-hidden flex flex-col justify-between hover:border-gold-primary/70 transition-colors">
+              <div>
+                <div class="relative">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrCV-wPINUs1TdKDZjif0rff_z77TMAnyjHbj_xk7dmaoL9zRpkgLmHCcFcKFXBteuHUnfCOba8ge1MU47uuKkdttiCPgFrO3BRo_EBj_b8ALoq0b_zR_TlaO-53h8jRb_0apuDGsa6WsDUz_eWIgrO8JTkk2PwxYInN6U-ciAVbTC0UJpYf5nbHmlgxJGEgukhrjw4iPVoYV5Wp9HXJ6lfiDN_m0EqMy95yk7btj6ku5vYjUqV6Nx7dwEm8Z9Y" alt="Chicken Pakora" class="w-full h-44 object-cover" data-stitch-original-src="6dee728a405822aa===../../images/dark_chicken_pakora.jpg">
+                  <span class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-obsidian/85 border border-glass-border text-[11px] font-semibold text-gold-soft">Bestseller</span>
+                </div>
+                <div class="p-4 flex flex-col gap-1">
+                  <h3 class="font-serif text-card-title text-cream-text">Chicken Pakora (4 pcs)</h3>
+                  <p class="text-body-sm text-muted-sand">Crispy golden boneless chicken fritters with green chutney.</p>
+                </div>
+              </div>
+              <footer class="px-4 pb-4 pt-2 flex items-center justify-between">
+                <span class="text-[18px] font-bold text-gold-primary tabular-nums">₹45</span>
+                <button type="button" data-add="pakora" aria-label="Add Chicken Pakora" class="add-item-btn w-9 h-9 rounded-full bg-gold-primary text-obsidian flex items-center justify-center hover:bg-gold-hover transition-colors">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">add</span>
+                </button>
+              </footer>
+            </article>
+
+            <!-- Item 5: Egg Chicken Roll -->
+            <article data-cat="snacks" class="menu-card h-full rounded-xl border border-glass-border bg-obsidian-card overflow-hidden flex flex-col justify-between hover:border-gold-primary/70 transition-colors">
+              <div>
+                <div class="relative">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrBsMWKfuLbMgj9IWYT2qm1-NZVXugWCzQ6oGSbNLT4Nj3OD__ntSV4LuXfMB-fZc8jIxZ7D-c0CZClpqyvizR99zHEjCuKIguUNullpkib0j21iZH8wh1x7okVIKRSJvrjJxt7eYscyJ0_G1YQUdzgcjB-8Oe9sfuDsSJ6nlw5RSNj5yzqnpuZfCBfXb7q_-3nPvJ7txbbX8uS8iS6HnrjGN3uimoX_zJjO4ats5PqKbRV6csGVQBaCS_AefGkC" alt="Egg Chicken Roll" class="w-full h-44 object-cover" data-stitch-original-src="66faea0385ce9cfd===../../images/grilled_chicken_wrap.jpg">
+                  <span class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-obsidian/85 border border-glass-border text-[11px] font-semibold text-gold-soft">Evening Hit</span>
+                </div>
+                <div class="p-4 flex flex-col gap-1">
+                  <h3 class="font-serif text-card-title text-cream-text">Egg Chicken Roll</h3>
+                  <p class="text-body-sm text-muted-sand">Flaky paratha lined with egg, spiced chicken strips &amp; onions.</p>
+                </div>
+              </div>
+              <footer class="px-4 pb-4 pt-2 flex items-center justify-between">
+                <span class="text-[18px] font-bold text-gold-primary tabular-nums">₹50</span>
+                <button type="button" data-add="roll" aria-label="Add Egg Chicken Roll" class="add-item-btn w-9 h-9 rounded-full bg-gold-primary text-obsidian flex items-center justify-center hover:bg-gold-hover transition-colors">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">add</span>
+                </button>
+              </footer>
+            </article>
+
+            <!-- Item 6: Tea, Biscuits & Slice Cake -->
+            <article data-cat="bakery" class="menu-card h-full rounded-xl border border-glass-border bg-obsidian-card overflow-hidden flex flex-col justify-between hover:border-gold-primary/70 transition-colors">
+              <div>
+                <div class="relative">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrBm5vhQVGd8bEM6cphSyiLzZeJvPLdgyAgQZ7w0weY4IprPer4t5Ejp6nSJLQa8UF45LON8OnQleEMTCo-77WJ5640atD52CS6mexdEeJ-NOoEEKHE3uM1NE-0I21wHpgl8Z6R2qefv9akdj1wSQhrdIHoEgyTqB6HGt_ESp8DW8BbcMmTLSPseu_2Sf-Exbr00DfDbNizPk4bfXoIBxjMksf796gsOG3e9JDQXyPgcsKuYO2eYwzIy" alt="Tea, Biscuits and Slice Cake" class="w-full h-44 object-cover" data-stitch-original-src="b4eece42279576f6===../../images/dark_tea_cake.jpg">
+                  <span class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-obsidian/85 border border-glass-border text-[11px] font-semibold text-gold-soft">Adda Combo</span>
+                </div>
+                <div class="p-4 flex flex-col gap-1">
+                  <h3 class="font-serif text-card-title text-cream-text">Tea, Biscuits &amp; Cake</h3>
+                  <p class="text-body-sm text-muted-sand">Hot milk chai paired with butter biscuits &amp; soft sponge cake.</p>
+                </div>
+              </div>
+              <footer class="px-4 pb-4 pt-2 flex items-center justify-between">
+                <span class="text-[18px] font-bold text-gold-primary tabular-nums">₹20</span>
+                <button type="button" data-add="tea_cake" aria-label="Add Tea, Biscuits &amp; Cake" class="add-item-btn w-9 h-9 rounded-full bg-gold-primary text-obsidian flex items-center justify-center hover:bg-gold-hover transition-colors">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">add</span>
+                </button>
+              </footer>
+            </article>
+
+            <!-- Item 7: Veg Rice Meal -->
+            <article data-cat="meals" class="menu-card h-full rounded-xl border border-glass-border bg-obsidian-card overflow-hidden flex flex-col justify-between hover:border-gold-primary/70 transition-colors">
+              <div>
+                <div class="relative">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrAn0iquBJkUyZgRBsrBXwY3vHL4KJP9rZGhM1c24QpieSZRaSqrdK0WsAxQxyqeEEcJU0vBLV2C09PfdrqX0GdL18ipWJ5ruMqR4gFXVRAsLDQyA9xkDDzyekbYJGOoYVVybDAl52_JjRM2aJ6lrtXTPnyBqXNlKmlhvmbCG2XhN3GzO0bgojnvZA_mVTk5G4v4F2ZqsW8r05Cn_U_S410ttM8EJpfr_hbcC6hclmThfGSbSwUCPoHn" alt="Veg Rice Meal" class="w-full h-44 object-cover" data-stitch-original-src="d9e0e51d0ebd9082===../../images/dark_veg_rice.jpg">
+                  <span class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-obsidian/85 border border-glass-border text-[11px] font-semibold text-paid-green">Full Meal</span>
+                </div>
+                <div class="p-4 flex flex-col gap-1">
+                  <h3 class="font-serif text-card-title text-cream-text">Veg Rice Meal</h3>
+                  <p class="text-body-sm text-muted-sand">Steamed rice, dal, aloo bhaja, seasonal veg curry &amp; chutney.</p>
+                </div>
+              </div>
+              <footer class="px-4 pb-4 pt-2 flex items-center justify-between">
+                <span class="text-[18px] font-bold text-gold-primary tabular-nums">₹40</span>
+                <button type="button" data-add="veg_rice" aria-label="Add Veg Rice Meal" class="add-item-btn w-9 h-9 rounded-full bg-gold-primary text-obsidian flex items-center justify-center hover:bg-gold-hover transition-colors">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">add</span>
+                </button>
+              </footer>
+            </article>
+
+            <!-- Item 8: Egg Fry Rice Meal -->
+            <article data-cat="meals" class="menu-card h-full rounded-xl border border-glass-border bg-obsidian-card overflow-hidden flex flex-col justify-between hover:border-gold-primary/70 transition-colors">
+              <div>
+                <div class="relative">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrCLkWrhFCcB19xo1fAR40Ph4PE-3PKEkssdMZ2nU5pFLo35aqRt9gCLYBPQzc63HuFQfL8KrKCp5grxSQkIy9n-qwKVhye-wRYiqNSiZlyZ4OsTC6mHgAclZalDMkh4Ce3QOKfl_qKPguiRlSfLgHQmpqd6Cnuvl4twqqL5xZuYbtk7MXclAifdrm7SLrsescgWqt0-Qi225gCqNk9SVliYPfUPCQpoW9gNWuy45SCuGFz3603IeNcW" alt="Egg Fry Rice Meal" class="w-full h-44 object-cover" data-stitch-original-src="07d717c0f8fe4d17===../../images/dark_egg_rice.jpg">
+                  <span class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-obsidian/85 border border-glass-border text-[11px] font-semibold text-gold-soft">Full Meal</span>
+                </div>
+                <div class="p-4 flex flex-col gap-1">
+                  <h3 class="font-serif text-card-title text-cream-text">Egg Fry Rice Meal</h3>
+                  <p class="text-body-sm text-muted-sand">Rice, dal, veg sabzi, spiced egg fry/omelette &amp; chutney.</p>
+                </div>
+              </div>
+              <footer class="px-4 pb-4 pt-2 flex items-center justify-between">
+                <span class="text-[18px] font-bold text-gold-primary tabular-nums">₹55</span>
+                <button type="button" data-add="egg_rice" aria-label="Add Egg Fry Rice Meal" class="add-item-btn w-9 h-9 rounded-full bg-gold-primary text-obsidian flex items-center justify-center hover:bg-gold-hover transition-colors">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">add</span>
+                </button>
+              </footer>
+            </article>
+
+            <!-- Item 9: Fish Rice Meal -->
+            <article data-cat="meals" class="menu-card h-full rounded-xl border border-glass-border bg-obsidian-card overflow-hidden flex flex-col justify-between hover:border-gold-primary/70 transition-colors">
+              <div>
+                <div class="relative">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrDqjzWUiigiNoo1ZSHIgJR-NfhjM6AB7UgEafP3CEIozvk37UEjkJA7DrdTZYuezWdQX408UxhFDbCdGuN1bZiT-o-Uc_qC_WgztdyCiWzI5JRHDmnSB_85rqxiPGYzqQfaEpTDJWcNxl4szhbyZedQ5_qYdwVW-bm92aSvaKjiNrwgDpUQO36ClyS-EndkvNKr2YVDp6V4R7xA6sTHLx1o60g3yb8_QQtkICUZ8RCcz-3j5ig9vCqhtQ" alt="Fish Rice Meal" class="w-full h-44 object-cover" data-stitch-original-src="686478195e01b121===../../images/dark_fish_rice.jpg">
+                  <span class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-obsidian/85 border border-glass-border text-[11px] font-semibold text-gold-soft">Full Meal</span>
+                </div>
+                <div class="p-4 flex flex-col gap-1">
+                  <h3 class="font-serif text-card-title text-cream-text">Fish Rice Meal</h3>
+                  <p class="text-body-sm text-muted-sand">Rice, dal, bhaja, homestyle Rui/Katla fish curry &amp; chutney.</p>
+                </div>
+              </div>
+              <footer class="px-4 pb-4 pt-2 flex items-center justify-between">
+                <span class="text-[18px] font-bold text-gold-primary tabular-nums">₹75</span>
+                <button type="button" data-add="fish_rice" aria-label="Add Fish Rice Meal" class="add-item-btn w-9 h-9 rounded-full bg-gold-primary text-obsidian flex items-center justify-center hover:bg-gold-hover transition-colors">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">add</span>
+                </button>
+              </footer>
+            </article>
+
+            <!-- Item 10: Chicken Rice Meal -->
+            <article data-cat="meals" class="menu-card h-full rounded-xl border border-glass-border bg-obsidian-card overflow-hidden flex flex-col justify-between hover:border-gold-primary/70 transition-colors">
+              <div>
+                <div class="relative">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrAZq939XAph-rODMosDjyuQT58I6SID4DY18NPjIj31RuAJVVkrofDLCzfNkTbmrqUZeN_I7AVXkcd0ZAsqLZowPg5Gp-aWAm_ff7cxGds5-YRM9nwpz5-dQ2u8VjwLSLA3RbubPaOYpRiHq8nb4srWLkFF592yHgtjhvDW-tadVgWzTbOdlC3X-5h1UUewG131dei_KNW2czA6m_tMHr2ROBQKFhINoCIot9ebCoHg6e81Q2M0_Ui0REh7" alt="Chicken Rice Meal" class="w-full h-44 object-cover" data-stitch-original-src="fa58cbc5c5336b59===../../images/dark_chicken_rice.jpg">
+                  <span class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-obsidian/85 border border-glass-border text-[11px] font-semibold text-gold-soft">Full Meal</span>
+                </div>
+                <div class="p-4 flex flex-col gap-1">
+                  <h3 class="font-serif text-card-title text-cream-text">Chicken Rice Meal</h3>
+                  <p class="text-body-sm text-muted-sand">Rice, dal, veg sabzi, homestyle chicken curry &amp; chutney.</p>
+                </div>
+              </div>
+              <footer class="px-4 pb-4 pt-2 flex items-center justify-between">
+                <span class="text-[18px] font-bold text-gold-primary tabular-nums">₹85</span>
+                <button type="button" data-add="chicken_rice" aria-label="Add Chicken Rice Meal" class="add-item-btn w-9 h-9 rounded-full bg-gold-primary text-obsidian flex items-center justify-center hover:bg-gold-hover transition-colors">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">add</span>
+                </button>
+              </footer>
+            </article>
+
+            <!-- Item 11: Fresh Fruit Juice -->
+            <article data-cat="bakery" class="menu-card h-full rounded-xl border border-glass-border bg-obsidian-card overflow-hidden flex flex-col justify-between hover:border-gold-primary/70 transition-colors">
+              <div>
+                <div class="relative">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrDVR6XooGS9u8uL-DSYEXcP_bmEf9PxvLoUuhSdFhQ-pP6rlvhRmJBeX3dFTR4Gzr2PFrQpB9ul81eq1k3eappn9uL_tw2mZfUuGxDuMk2stX1gjwNlaa9kQPVyjasFaW_U0-GP-F_SXVhFz4KNCusq9RjUJyI9b2s7KhFSqeMbM6Fi1626eDzcbKxPOELlniQhgca_c-5LRK9cBy0Pn4wg7iVtD9OLPa-pbTXoG4yfFr0qPMQ" alt="Fresh Fruit Juice" class="w-full h-44 object-cover" data-stitch-original-src="369585ea26f94ab6===../../images/dark_juice.jpg">
+                  <span class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-obsidian/85 border border-glass-border text-[11px] font-semibold text-gold-soft">Chilled</span>
+                </div>
+                <div class="p-4 flex flex-col gap-1">
+                  <h3 class="font-serif text-card-title text-cream-text">Mango / Orange Juice</h3>
+                  <p class="text-body-sm text-muted-sand">Chilled seasonal fruit juice served fresh with ice &amp; mint.</p>
+                </div>
+              </div>
+              <footer class="px-4 pb-4 pt-2 flex items-center justify-between">
+                <span class="text-[18px] font-bold text-gold-primary tabular-nums">₹30</span>
+                <button type="button" data-add="juice" aria-label="Add Mango or Orange Juice" class="add-item-btn w-9 h-9 rounded-full bg-gold-primary text-obsidian flex items-center justify-center hover:bg-gold-hover transition-colors">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">add</span>
+                </button>
+              </footer>
+            </article>
+
+            <!-- Item 12: Chilled Coke / Sprite -->
+            <article data-cat="bakery" class="menu-card h-full rounded-xl border border-glass-border bg-obsidian-card overflow-hidden flex flex-col justify-between hover:border-gold-primary/70 transition-colors">
+              <div>
+                <div class="relative">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrDFRBmKvVw85-u-6ujjQBBrfLY77r9QOMjC7rh_wuCe2Uy_dcwBZfsWREE7VqKKAdbwsOoslLdce53v9A3eM8SRr1xyFgBIA6OcqNCF0pbjGuTYoEvYIdgxe15qiQoBR18tGv3Q0PHuqE-jykC24BuUF4ZsF3gJCgaHyOkfZ6P9OPrTBb1CL2u-kn8ug4rft1rXLWn5wEuXhQ9qk9TmTyftrZgX2eb_E2KmzOIspoJYHoGFqg" alt="Chilled Coke or Sprite" class="w-full h-44 object-cover" data-stitch-original-src="7a63762a69202d40===../../images/dark_coke.jpg">
+                  <span class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-obsidian/85 border border-glass-border text-[11px] font-semibold text-gold-soft">Cold Drink</span>
+                </div>
+                <div class="p-4 flex flex-col gap-1">
+                  <h3 class="font-serif text-card-title text-cream-text">Chilled Coke / Sprite</h3>
+                  <p class="text-body-sm text-muted-sand">Ice-cold aerated soft drink bottle or glass with lime.</p>
+                </div>
+              </div>
+              <footer class="px-4 pb-4 pt-2 flex items-center justify-between">
+                <span class="text-[18px] font-bold text-gold-primary tabular-nums">₹20</span>
+                <button type="button" data-add="coke" aria-label="Add Chilled Coke or Sprite" class="add-item-btn w-9 h-9 rounded-full bg-gold-primary text-obsidian flex items-center justify-center hover:bg-gold-hover transition-colors">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">add</span>
+                </button>
+              </footer>
+            </article>
+
+            <!-- Item 13: ORSL Electrolyte Drink -->
+            <article data-cat="bakery" class="menu-card h-full rounded-xl border border-glass-border bg-obsidian-card overflow-hidden flex flex-col justify-between hover:border-gold-primary/70 transition-colors">
+              <div>
+                <div class="relative">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrDvhe7zY7LIE4tTeFoNBmjzBA-c9YHYtbn3CHj9INZUXdOK_zA6Lr6MScbyA1X1Bkzuc2zMjo8YPUYAwp7ELZ61cztd8Sia6gJsrTqeRCGI0EP7GvxWdVIIxKFmdE9FQ35IBHKKi1oGT8LDiloX-tbtS82DnDUGGBpbhT5lTsY-LDC9T-IZEhEIpeKipIdbxE8WIuc6arP1xcYebU-CoN6Fbgcx4H0slhK_qQZujeiBeqDRvg" alt="ORSL Electrolyte Drink" class="w-full h-44 object-cover" data-stitch-original-src="9446b1d236318e4f===../../images/dark_orsl.jpg">
+                  <span class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-obsidian/85 border border-glass-border text-[11px] font-semibold text-paid-green">Hydration</span>
+                </div>
+                <div class="p-4 flex flex-col gap-1">
+                  <h3 class="font-serif text-card-title text-cream-text">ORSL Electrolyte Drink</h3>
+                  <p class="text-body-sm text-muted-sand">Chilled apple/orange electrolyte pack for hot campus afternoons.</p>
+                </div>
+              </div>
+              <footer class="px-4 pb-4 pt-2 flex items-center justify-between">
+                <span class="text-[18px] font-bold text-gold-primary tabular-nums">₹35</span>
+                <button type="button" data-add="orsl" aria-label="Add ORSL Electrolyte Drink" class="add-item-btn w-9 h-9 rounded-full bg-gold-primary text-obsidian flex items-center justify-center hover:bg-gold-hover transition-colors">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">add</span>
+                </button>
+              </footer>
+            </article>
+
+            <!-- Item 14: Sweet Kulhad Lassi -->
+            <article data-cat="bakery" class="menu-card h-full rounded-xl border border-glass-border bg-obsidian-card overflow-hidden flex flex-col justify-between hover:border-gold-primary/70 transition-colors">
+              <div>
+                <div class="relative">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrAMcq8BowXTlK_STMydt03Zev02D0tm9QDqXXCaqqsr1_knqwyyPETMXIyFV9q0KTjtrk57_SBHbZXqfmRNfoD_9e-k_RkC6TWhYFN3qkQvvieEvg4TyUSp2p1LFQnXsS5TN3Hv6Qv3JrVIVxLVUdOcs7D7Rx8FcKYDcWz8GPOB1UK8o27crccP4uXQ8l8rdbY_XQKgcNeBRilSUWsV_bHXc6mgw5dDZ2Ab4orh4ZIyVc1xAqc" alt="Sweet Kulhad Lassi" class="w-full h-44 object-cover" data-stitch-original-src="a1aea603dbddc76f===../../images/dark_lassi.jpg">
+                  <span class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-obsidian/85 border border-glass-border text-[11px] font-semibold text-paid-green">Pure Veg</span>
+                </div>
+                <div class="p-4 flex flex-col gap-1">
+                  <h3 class="font-serif text-card-title text-cream-text">Sweet Kulhad Lassi</h3>
+                  <p class="text-body-sm text-muted-sand">Thick churned sweet curd topped with crushed pistachios.</p>
+                </div>
+              </div>
+              <footer class="px-4 pb-4 pt-2 flex items-center justify-between">
+                <span class="text-[18px] font-bold text-gold-primary tabular-nums">₹35</span>
+                <button type="button" data-add="lassi" aria-label="Add Sweet Kulhad Lassi" class="add-item-btn w-9 h-9 rounded-full bg-gold-primary text-obsidian flex items-center justify-center hover:bg-gold-hover transition-colors">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">add</span>
+                </button>
+              </footer>
+            </article>
+
+          </div>
+        </section>
+
+        <!-- Sticky Cart & Billing Sidebar -->
+        <aside class="lg:col-span-4 lg:sticky lg:top-24">
+          <div class="rounded-2xl border border-glass-border bg-obsidian-elevated p-5 flex flex-col gap-4 shadow-xl">
+            <header class="flex items-center justify-between border-b border-glass-border pb-3">
+              <div>
+                <h2 class="font-serif text-[20px] font-bold text-cream-text">Your Order</h2>
+                <p id="cart-meta" class="text-body-sm text-muted-sand">2 items • GCETTS Central Counter</p>
+              </div>
+              <button type="button" id="clear-btn" class="text-body-sm font-semibold text-muted-sand hover:text-gold-primary transition-colors">Clear</button>
+            </header>
+
+            <div id="cart-list" class="flex flex-col gap-3">
+              <!-- Rendered by JS -->
+            </div>
+
+            <div class="border-t border-glass-border pt-3 flex flex-col gap-2 text-body-md">
+              <div class="flex items-center justify-between text-muted-sand">
+                <span>Subtotal</span>
+                <span id="subtotal-val" class="tabular-nums text-cream-text">₹195</span>
+              </div>
+              <div class="flex items-center justify-between text-muted-sand">
+                <span>GCETTS Student Fee</span>
+                <span class="text-paid-green font-semibold">₹0 (Free)</span>
+              </div>
+              <div class="flex items-center justify-between pt-2 border-t border-glass-border">
+                <span class="font-semibold text-cream-text">Total Payable</span>
+                <span id="total-val" class="font-serif text-[22px] font-bold text-gold-primary tabular-nums">₹195</span>
+              </div>
+            </div>
+
+            <button type="button" id="pay-bill-btn" class="w-full inline-flex items-center justify-center gap-2 py-3 px-5 rounded-full bg-gold-primary text-obsidian font-label text-label-md hover:bg-gold-hover transition-colors disabled:opacity-40">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">qr_code_2</span>
+              <span id="pay-btn-text">Pay ₹195 &amp; Get Bill</span>
+            </button>
+          </div>
+        </aside>
+
+      </div>
+
+      <!-- Luxury Footer -->
+      <footer class="border-t border-glass-border pt-6 pb-4 flex flex-col sm:flex-row items-center justify-between gap-4 text-body-sm text-muted-sand">
+        <div class="flex items-center gap-3">
+          <span class="font-bengali text-[18px] font-bold text-gold-primary">আবর্তন</span>
+          <span>• Official Canteen of GCETTS College</span>
+        </div>
+        <p class="font-bengali text-gold-soft">“ফিরে আসুক বারবার, ফেলে যাওয়া দিনগুলো”</p>
+      </footer>
+    </main>
+
+    <!-- Mobile Sticky Cart Bar -->
+    <div class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-obsidian-elevated border-t border-glass-border px-4 py-3 flex items-center justify-between gap-3">
+      <div>
+        <p id="mobile-count" class="text-body-sm text-muted-sand">2 items selected</p>
+        <p id="mobile-total" class="font-serif text-[20px] font-bold text-gold-primary tabular-nums">₹195</p>
+      </div>
+      <button type="button" id="mobile-pay-btn" class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-gold-primary text-obsidian font-label text-label-md">
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">receipt_long</span>
+        <span>Pay &amp; Get Bill</span>
+      </button>
+    </div>
+
+    <!-- Digital Bill / Meal Ticket Modal -->
+    <dialog id="bill-modal" class="w-full max-w-md rounded-2xl border border-gold-primary/50 bg-obsidian-card text-cream-text p-0 shadow-2xl overflow-hidden">
+      <header class="bg-obsidian-elevated border-b border-glass-border px-6 py-4 flex items-start justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-bengali text-[20px] font-bold text-gold-primary">আবর্তন</span>
+            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full border border-gold-primary/40 text-gold-soft">GCETTS</span>
+          </div>
+          <p class="font-bengali text-body-sm text-muted-sand mt-0.5">ফিরে আসুক বারবার, ফেলে যাওয়া দিনগুলো</p>
+        </div>
+        <button type="button" id="close-modal-btn" aria-label="Close bill" class="w-8 h-8 rounded-full border border-glass-border text-muted-sand hover:text-cream-text flex items-center justify-center">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+        </button>
+      </header>
+
+      <div class="p-6 flex flex-col gap-4">
+        <div class="flex items-center justify-between pb-3 border-b border-dashed border-glass-border">
+          <div>
+            <span class="text-[11px] uppercase tracking-wider text-muted-sand block">Official Canteen Bill</span>
+            <span id="bill-id" class="font-mono text-[20px] font-semibold text-cream-text tabular-nums">AB-4829</span>
+          </div>
+          <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded border-2 border-paid-green bg-paid-bg text-paid-green -rotate-3">
+            <span class="material-symbols-outlined text-[18px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">verified</span>
+            <span class="font-mono text-mono-md font-bold tracking-wider">PAID</span>
+          </div>
+        </div>
+
+        <!-- QR Code -->
+        <div class="rounded-xl border border-glass-border bg-obsidian-elevated p-4 flex flex-col items-center gap-2">
+          <svg width="132" height="132" viewBox="0 0 29 29" shape-rendering="crispEdges" role="img" aria-label="Bill QR Code" class="bg-cream-text p-2 rounded-lg">
+            <rect width="29" height="29" fill="#FAF6EE"></rect>
+            <path d="M1,1 h7 v7 h-7 z M2,2 v5 h5 v-5 z M3,3 h3 v3 h-3 z" fill="#0E0C0A" fill-rule="evenodd"></path>
+            <path d="M21,1 h7 v7 h-7 z M22,2 v5 h5 v-5 z M23,3 h3 v3 h-3 z" fill="#0E0C0A" fill-rule="evenodd"></path>
+            <path d="M1,21 h7 v7 h-7 z M2,22 v5 h5 v-5 z M3,23 h3 v3 h-3 z" fill="#0E0C0A" fill-rule="evenodd"></path>
+            <rect x="10" y="2" width="2" height="2" fill="#0E0C0A"></rect>
+            <rect x="14" y="1" width="3" height="2" fill="#0E0C0A"></rect>
+            <rect x="18" y="3" width="2" height="3" fill="#0E0C0A"></rect>
+            <rect x="10" y="6" width="3" height="2" fill="#0E0C0A"></rect>
+            <rect x="2" y="10" width="3" height="2" fill="#0E0C0A"></rect>
+            <rect x="7" y="10" width="2" height="3" fill="#0E0C0A"></rect>
+            <rect x="11" y="10" width="4" height="2" fill="#0E0C0A"></rect>
+            <rect x="17" y="10" width="3" height="2" fill="#0E0C0A"></rect>
+            <rect x="22" y="10" width="2" height="4" fill="#0E0C0A"></rect>
+            <rect x="1" y="14" width="2" height="3" fill="#0E0C0A"></rect>
+            <rect x="5" y="15" width="3" height="2" fill="#0E0C0A"></rect>
+            <rect x="10" y="14" width="2" height="3" fill="#0E0C0A"></rect>
+            <rect x="14" y="13" width="3" height="3" fill="#0E0C0A"></rect>
+            <rect x="25" y="14" width="3" height="3" fill="#0E0C0A"></rect>
+            <rect x="2" y="18" width="4" height="2" fill="#0E0C0A"></rect>
+            <rect x="8" y="18" width="3" height="2" fill="#0E0C0A"></rect>
+            <rect x="13" y="18" width="2" height="3" fill="#0E0C0A"></rect>
+            <rect x="17" y="18" width="4" height="2" fill="#0E0C0A"></rect>
+            <rect x="10" y="22" width="2" height="4" fill="#0E0C0A"></rect>
+            <rect x="14" y="22" width="3" height="2" fill="#0E0C0A"></rect>
+            <rect x="23" y="23" width="4" height="2" fill="#0E0C0A"></rect>
+            <rect x="14" y="26" width="4" height="2" fill="#0E0C0A"></rect>
+            <rect x="25" y="26" width="3" height="2" fill="#0E0C0A"></rect>
+          </svg>
+          <span class="font-mono text-body-sm text-muted-sand">Present QR at GCETTS Canteen Counter</span>
+        </div>
+
+        <!-- Bill Line Items -->
+        <div id="bill-items" class="flex flex-col gap-1.5 text-body-md">
+          <!-- Populated by JS -->
+        </div>
+
+        <div class="pt-3 border-t border-glass-border flex items-center justify-between">
+          <span class="font-semibold text-cream-text">Total Paid</span>
+          <span id="bill-total" class="font-serif text-[22px] font-bold text-paid-green tabular-nums">₹195</span>
+        </div>
+      </div>
+
+      <footer class="px-6 py-3.5 bg-obsidian-elevated border-t border-glass-border flex items-center justify-between">
+        <span class="text-body-sm text-muted-sand">Ready in ~8 mins</span>
+        <button type="button" id="done-modal-btn" class="px-5 py-2 rounded-full bg-gold-primary text-obsidian font-label text-label-md hover:bg-gold-hover">Done</button>
+      </footer>
+    </dialog>
+
+  </div>
+
+  <script>
+    (function () {
+      const ITEMS = {
+        puri: { name: 'Puri 1 Plate (4 pcs) & Curry', price: 20 },
+        egg_toast: { name: 'Egg Toast (2 pcs)', price: 25 },
+        sandwich: { name: 'Canteen Club Sandwich', price: 30 },
+        pakora: { name: 'Chicken Pakora (4 pcs)', price: 45 },
+        roll: { name: 'Egg Chicken Roll', price: 50 },
+        tea_cake: { name: 'Tea, Biscuits & Cake', price: 20 },
+        veg_rice: { name: 'Veg Rice Meal', price: 40 },
+        egg_rice: { name: 'Egg Fry Rice Meal', price: 55 },
+        fish_rice: { name: 'Fish Rice Meal', price: 75 },
+        chicken_rice: { name: 'Chicken Rice Meal', price: 85 },
+        juice: { name: 'Mango / Orange Juice', price: 30 },
+        coke: { name: 'Chilled Coke / Sprite', price: 20 },
+        orsl: { name: 'ORSL Electrolyte Drink', price: 35 },
+        lassi: { name: 'Sweet Kulhad Lassi', price: 35 }
+      };
+
+      let cart = { fish_rice: 1, tea_cake: 1 };
+      let suggestedCombo = ['fish_rice', 'tea_cake'];
+
+      const cartList = document.getElementById('cart-list');
+      const subtotalVal = document.getElementById('subtotal-val');
+      const totalVal = document.getElementById('total-val');
+      const cartMeta = document.getElementById('cart-meta');
+      const payBillBtn = document.getElementById('pay-bill-btn');
+      const payBtnText = document.getElementById('pay-btn-text');
+      const mobileCount = document.getElementById('mobile-count');
+      const mobileTotal = document.getElementById('mobile-total');
+      const mobilePayBtn = document.getElementById('mobile-pay-btn');
+      const billModal = document.getElementById('bill-modal');
+      const billItems = document.getElementById('bill-items');
+      const billTotal = document.getElementById('bill-total');
+      const billId = document.getElementById('bill-id');
+
+      function render() {
+        const entries = Object.entries(cart).filter(([, q]) => q > 0);
+        let total = 0;
+        let count = 0;
+
+        if (!entries.length) {
+          cartList.innerHTML = '<p class="text-body-sm text-muted-sand py-4 text-center">No items selected yet.</p>';
+          payBillBtn.disabled = true;
+          mobilePayBtn.disabled = true;
+        } else {
+          payBillBtn.disabled = false;
+          mobilePayBtn.disabled = false;
+          cartList.innerHTML = entries.map(([id, q]) => {
+            const item = ITEMS[id];
+            const sub = item.price * q;
+            total += sub;
+            count += q;
+            return `
+              <div class="flex items-center justify-between gap-2 py-2 border-b border-glass-border last:border-b-0">
+                <div class="min-w-0">
+                  <p class="text-body-md font-semibold text-cream-text truncate">${item.name}</p>
+                  <p class="text-body-sm text-muted-sand tabular-nums">₹${item.price} each</p>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <div class="inline-flex items-center rounded-full border border-glass-border bg-obsidian">
+                    <button type="button" data-dec="${id}" class="px-2.5 py-0.5 text-cream-text hover:text-gold-primary">−</button>
+                    <span class="px-1.5 font-mono text-body-sm tabular-nums">${q}</span>
+                    <button type="button" data-inc="${id}" class="px-2.5 py-0.5 text-cream-text hover:text-gold-primary">+</button>
+                  </div>
+                  <span class="font-semibold text-gold-primary tabular-nums w-12 text-right">₹${sub}</span>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+
+        subtotalVal.textContent = '₹' + total;
+        totalVal.textContent = '₹' + total;
+        cartMeta.textContent = `${count} ${count === 1 ? 'item' : 'items'} • GCETTS Central Counter`;
+        payBtnText.textContent = count ? `Pay ₹${total} & Get Bill` : 'Select Items to Pay';
+        mobileCount.textContent = `${count} ${count === 1 ? 'item' : 'items'} selected`;
+        mobileTotal.textContent = '₹' + total;
+      }
+
+      function openBill() {
+        const entries = Object.entries(cart).filter(([, q]) => q > 0);
+        if (!entries.length) return;
+        let total = 0;
+        billItems.innerHTML = entries.map(([id, q]) => {
+          const item = ITEMS[id];
+          const sub = item.price * q;
+          total += sub;
+          return `<div class="flex justify-between"><span>${item.name} × ${q}</span><span class="font-semibold tabular-nums">₹${sub}</span></div>`;
+        }).join('');
+        billTotal.textContent = '₹' + total;
+        billId.textContent = 'AB-' + Math.floor(4000 + Math.random() * 5999);
+        if (typeof billModal.showModal === 'function') billModal.showModal();
+      }
+
+      document.querySelectorAll('.add-item-btn').forEach(b => {
+        b.addEventListener('click', () => {
+          const id = b.getAttribute('data-add');
+          cart[id] = (cart[id] || 0) + 1;
+          render();
+        });
+      });
+
+      cartList.addEventListener('click', e => {
+        const inc = e.target.closest('[data-inc]');
+        const dec = e.target.closest('[data-dec]');
+        if (inc) { const id = inc.getAttribute('data-inc'); cart[id] = (cart[id] || 0) + 1; render(); }
+        if (dec) { const id = dec.getAttribute('data-dec'); cart[id] = Math.max(0, (cart[id] || 0) - 1); render(); }
+      });
+
+      document.getElementById('clear-btn').addEventListener('click', () => { cart = {}; render(); });
+      payBillBtn.addEventListener('click', openBill);
+      mobilePayBtn.addEventListener('click', openBill);
+      document.getElementById('header-bill-btn').addEventListener('click', openBill);
+      document.getElementById('close-modal-btn').addEventListener('click', () => billModal.close());
+      document.getElementById('done-modal-btn').addEventListener('click', () => billModal.close());
+
+      document.querySelectorAll('.cat-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const cat = btn.getAttribute('data-cat');
+          document.querySelectorAll('.cat-btn').forEach(b => {
+            b.classList.remove('bg-gold-primary', 'text-obsidian');
+            b.classList.add('border', 'border-glass-border', 'bg-obsidian-card', 'text-muted-sand');
+          });
+          btn.classList.add('bg-gold-primary', 'text-obsidian');
+          btn.classList.remove('border', 'border-glass-border', 'bg-obsidian-card', 'text-muted-sand');
+          document.querySelectorAll('.menu-card').forEach(card => {
+            card.classList.toggle('hidden', cat !== 'all' && card.getAttribute('data-cat') !== cat);
+          });
+        });
+      });
+
+      document.getElementById('ai-form').addEventListener('submit', e => {
+        e.preventDefault();
+        const budget = parseInt(document.getElementById('ai-budget').value, 10) || 80;
+        const pref = document.getElementById('ai-pref').value.toLowerCase();
+        let mainId = 'veg_rice';
+        if (pref.includes('chicken')) mainId = 'chicken_rice';
+        else if (pref.includes('fish')) mainId = 'fish_rice';
+        else if (pref.includes('egg')) mainId = 'egg_rice';
+        else if (pref.includes('puri')) mainId = 'puri';
+        const main = ITEMS[mainId].price <= budget ? mainId : 'puri';
+        suggestedCombo = (ITEMS[main].price + ITEMS.tea_cake.price <= budget) ? [main, 'tea_cake'] : [main];
+        const sum = suggestedCombo.reduce((s, id) => s + ITEMS[id].price, 0);
+        const label = suggestedCombo.map(id => `${ITEMS[id].name} (₹${ITEMS[id].price})`).join(' + ');
+        document.getElementById('ai-output').innerHTML = `Recommended within <span class="text-cream-text font-semibold tabular-nums">₹${budget}</span>: <span class="text-gold-soft font-semibold">${label}</span> = <span class="text-gold-primary font-semibold tabular-nums">₹${sum}</span>`;
+      });
+
+      document.getElementById('ai-add-btn').addEventListener('click', () => {
+        suggestedCombo.forEach(id => { cart[id] = (cart[id] || 0) + 1; });
+        render();
+      });
+
+      render();
+    })();
+  </script>
+
+
+</body></html>
