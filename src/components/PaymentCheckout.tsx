@@ -1,23 +1,34 @@
-import { FormEvent, useEffect, useRef, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useState } from 'react';
+import QRCode from 'qrcode';
 import {
   AlertCircle,
   ArrowLeft,
+  BadgeCheck,
   CheckCircle2,
   Clock,
-  CreditCard,
+  ExternalLink,
   GraduationCap,
+  Landmark,
   Loader2,
-  Lock,
+  QrCode,
+  RefreshCw,
   ShieldCheck,
   Smartphone,
   Wallet,
   Zap,
 } from 'lucide-react';
-import { BreakSlotId, MENU_BY_ID, OrderMode, SlotAvailability } from '../data/menu';
+import {
+  BANK_QR_CONFIG,
+  BankPaymentSession,
+  BreakSlotId,
+  MENU_BY_ID,
+  OrderMode,
+  SlotAvailability,
+} from '../data/menu';
 import { getCrowdBadgeStyles } from './OrderSidebar';
 import { LanguageSwitcher, useLanguage } from '../i18n/LanguageContext';
 
-export type PaymentMethod = 'upi' | 'wallet' | 'card';
+export type PaymentMethod = 'upi' | 'wallet';
 
 export interface PaymentResult {
   method: PaymentMethod;
@@ -26,6 +37,10 @@ export interface PaymentResult {
   orderMode: OrderMode;
   arrivalTime: string;
   slotId: BreakSlotId;
+  paymentSessionId?: string;
+  paymentSessionToken?: string;
+  utr?: string;
+  paidAmount?: number;
 }
 
 interface PaymentCheckoutProps {
@@ -81,28 +96,100 @@ export function PaymentCheckout({
 }: PaymentCheckoutProps) {
   const { t, itemName } = useLanguage();
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('upi');
-  const [upiId, setUpiId] = useState('student.gcetts@okicici');
-  const [cardNumber, setCardNumber] = useState('4532 •••• •••• 8914');
-  const [cardExpiry, setCardExpiry] = useState('08/29');
-  const [cardCvv, setCardCvv] = useState('412');
+  const [qrView, setQrView] = useState<'dynamic' | 'official'>('dynamic');
+  const [bankSession, setBankSession] = useState<BankPaymentSession | null>(null);
+  const [sessionLoading, setSessionLoading] = useState(false);
+  const [sessionError, setSessionError] = useState<string | null>(null);
+  const [dynamicQrDataUrl, setDynamicQrDataUrl] = useState<string>('');
+  const [paidAmountInput, setPaidAmountInput] = useState<string>(() => String(totalPrice));
+  const [utrInput, setUtrInput] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<'idle' | 'processing' | 'success'>('idle');
-
-  const timersRef = useRef<number[]>([]);
-
-  useEffect(() => {
-    return () => {
-      timersRef.current.forEach((id) => window.clearTimeout(id));
-    };
-  }, []);
+  const [sessionRefreshKey, setSessionRefreshKey] = useState(0);
 
   const entries = Object.entries(cart).filter(([, qty]) => qty > 0);
+  const itemsFingerprint = useMemo(
+    () =>
+      entries
+        .map(([id, qty]) => `${id}:${qty}`)
+        .sort()
+        .join('|'),
+    [entries]
+  );
+
   const outOfStockSet = new Set(outOfStockIds);
   const outOfStockInCart = entries
     .map(([id]) => MENU_BY_ID[id])
     .filter((item): item is NonNullable<typeof item> => Boolean(item && outOfStockSet.has(item.id)));
   const hasOutOfStock = outOfStockInCart.length > 0;
   const insufficientWallet = paymentMethod === 'wallet' && walletBalance < totalPrice;
+
+  useEffect(() => {
+    setPaidAmountInput(String(totalPrice));
+  }, [totalPrice]);
+
+  useEffect(() => {
+    if (paymentMethod !== 'upi' || entries.length === 0 || hasOutOfStock) {
+      return;
+    }
+
+    const normalizedRoll = rollNo.trim().toUpperCase();
+    if (!normalizedRoll) {
+      setBankSession(null);
+      setDynamicQrDataUrl('');
+      setSessionError('Enter your Roll No / Faculty ID above to lock your exact-bill Bank QR.');
+      return;
+    }
+
+    let cancelled = false;
+    setSessionLoading(true);
+    setSessionError(null);
+
+    const payloadItems = entries.map(([id, qty]) => ({ id, qty }));
+
+    void (async () => {
+      try {
+        const res = await fetch('/api/payments/session', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            rollNo: normalizedRoll,
+            items: payloadItems,
+          }),
+        });
+        const data = (await res.json()) as { session?: BankPaymentSession; error?: string };
+        if (cancelled) return;
+        if (!res.ok || !data.session) {
+          throw new Error(data.error || 'Could not create Bank QR payment session.');
+        }
+        setBankSession(data.session);
+        const qrUrl = await QRCode.toDataURL(data.session.upiDeepLink, {
+          width: 240,
+          margin: 2,
+          color: { dark: '#0E0C0A', light: '#FFFFFF' },
+        });
+        if (!cancelled) {
+          setDynamicQrDataUrl(qrUrl);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setBankSession(null);
+          setDynamicQrDataUrl('');
+          setSessionError(
+            err instanceof Error ? err.message : 'Unable to load Bank QR session. Retry below.'
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setSessionLoading(false);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [paymentMethod, rollNo, itemsFingerprint, hasOutOfStock, sessionRefreshKey]);
 
   function validateCommon(): boolean {
     if (entries.length === 0) return false;
@@ -113,11 +200,11 @@ export function PaymentCheckout({
       return false;
     }
     if (!studentName.trim()) {
-      setError('Please enter your student name for counter pickup.');
+      setError('Please enter your full name for counter pickup.');
       return false;
     }
     if (!rollNo.trim()) {
-      setError('Please enter your College Roll Number.');
+      setError('Please enter your College Roll Number / Employee ID.');
       return false;
     }
     if (orderMode === 'class_preorder') {
@@ -133,71 +220,99 @@ export function PaymentCheckout({
     return true;
   }
 
-  async function finalizeOrder(method: PaymentMethod, methodLabel: string) {
-    const resolvedSlotId = orderMode === 'instant' ? 'express_15' : selectedSlotId ?? 'express_15';
-    const resolvedArrival =
-      orderMode === 'instant' ? 'Waiting in Canteen' : arrivalTime.trim() || '12:30 PM';
-    const transactionRef = `TXN${Math.floor(10000000 + Math.random() * 89999999)}`;
-    setStatus('success');
-    try {
-      await onPaymentSuccess({
-        method,
-        methodLabel,
-        transactionRef,
-        orderMode,
-        arrivalTime: resolvedArrival,
-        slotId: resolvedSlotId,
-      });
-    } catch (err) {
-      setStatus('idle');
-      setError(err instanceof Error ? err.message : 'Unable to confirm order on server.');
-    }
-  }
-
-  function handlePaySubmit(e: FormEvent) {
+  async function handlePaySubmit(e: FormEvent) {
     e.preventDefault();
     if (status !== 'idle' || !validateCommon()) return;
 
-    if (paymentMethod === 'upi' && !upiId.trim().includes('@')) {
-      setError('Please enter a valid UPI ID (e.g. name@okicici).');
-      return;
-    }
-    if (paymentMethod === 'wallet' && walletBalance < totalPrice) {
-      setError(`Insufficient Smart Card balance (₹${walletBalance}). Choose UPI or Card.`);
-      return;
-    }
-    if (paymentMethod === 'card') {
-      if (cardNumber.trim().length < 12 || !cardExpiry.trim() || cardCvv.trim().length < 3) {
-        setError('Please enter valid card details.');
+    const resolvedSlotId = orderMode === 'instant' ? 'express_15' : selectedSlotId ?? 'express_15';
+    const resolvedArrival =
+      orderMode === 'instant' ? 'Waiting in Canteen' : arrivalTime.trim() || '12:30 PM';
+
+    if (paymentMethod === 'wallet') {
+      if (walletBalance < totalPrice) {
+        setError(`Insufficient Canteen Wallet balance (₹${walletBalance}). Top up or pay via Bank QR.`);
         return;
       }
+      setError(null);
+      setStatus('processing');
+      try {
+        setStatus('success');
+        await onPaymentSuccess({
+          method: 'wallet',
+          methodLabel: 'Canteen Wallet (Verified)',
+          transactionRef: `WALLET-${Math.floor(100000 + Math.random() * 899999)}`,
+          orderMode,
+          arrivalTime: resolvedArrival,
+          slotId: resolvedSlotId,
+        });
+      } catch (err) {
+        setStatus('idle');
+        setError(err instanceof Error ? err.message : 'Unable to confirm wallet payment.');
+      }
+      return;
+    }
+
+    // India Post Payments Bank QR strict verification
+    if (!bankSession) {
+      setError(sessionError || 'Payment QR session is not ready. Refresh QR and try again.');
+      return;
+    }
+
+    const cleanUtr = utrInput.replace(/[\s-]/g, '');
+    if (!/^\d{12}$/.test(cleanUtr)) {
+      setError('Please enter the valid 12-digit UPI UTR / Reference number from your payment receipt.');
+      return;
+    }
+
+    const numericPaid = Number(paidAmountInput);
+    if (!Number.isFinite(numericPaid) || Math.round(numericPaid * 100) !== Math.round(totalPrice * 100)) {
+      setError(
+        `Exact payment mismatch: ordered bill is ₹${totalPrice}, but entered amount is ₹${
+          Number.isFinite(numericPaid) ? numericPaid : 0
+        }.`
+      );
+      return;
     }
 
     setError(null);
     setStatus('processing');
 
-    const methodLabel =
-      paymentMethod === 'upi'
-        ? `UPI (${upiId.trim()})`
-        : paymentMethod === 'wallet'
-          ? 'Campus Smart Card'
-          : `Campus Card (•••• ${cardNumber.replace(/\D/g, '').slice(-4) || '8914'})`;
+    try {
+      const payloadItems = entries.map(([id, qty]) => ({ id, qty }));
+      const verifyRes = await fetch('/api/payments/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sessionId: bankSession.sessionId,
+          sessionToken: bankSession.sessionToken,
+          rollNo: rollNo.trim().toUpperCase(),
+          items: payloadItems,
+          utr: cleanUtr,
+          paidAmount: numericPaid,
+        }),
+      });
+      const verifyData = (await verifyRes.json()) as { verified?: boolean; error?: string };
+      if (!verifyRes.ok || !verifyData.verified) {
+        throw new Error(verifyData.error || 'Exact bill verification failed.');
+      }
 
-    const t1 = window.setTimeout(() => {
-      void finalizeOrder(paymentMethod, methodLabel);
-    }, 800);
-    timersRef.current.push(t1);
-  }
-
-  function handleInstantSimulate() {
-    if (status !== 'idle' || !validateCommon()) return;
-    setError(null);
-    setStatus('processing');
-
-    const t1 = window.setTimeout(() => {
-      void finalizeOrder('upi', 'Simulated GPay / Campus UPI');
-    }, 450);
-    timersRef.current.push(t1);
+      setStatus('success');
+      await onPaymentSuccess({
+        method: 'upi',
+        methodLabel: `${BANK_QR_CONFIG.bankName} QR • Exact ₹${totalPrice} Verified`,
+        transactionRef: `UTR-${cleanUtr}`,
+        orderMode,
+        arrivalTime: resolvedArrival,
+        slotId: resolvedSlotId,
+        paymentSessionId: bankSession.sessionId,
+        paymentSessionToken: bankSession.sessionToken,
+        utr: cleanUtr,
+        paidAmount: numericPaid,
+      });
+    } catch (err) {
+      setStatus('idle');
+      setError(err instanceof Error ? err.message : 'Unable to verify Bank QR payment.');
+    }
   }
 
   return (
@@ -425,57 +540,211 @@ export function PaymentCheckout({
               </div>
             </div>
 
-            {/* Mobile Payment Methods */}
+            {/* Bank QR & Canteen Wallet Payment Methods */}
             <div className="rounded-2xl border border-glass-border bg-obsidian-card/90 p-5 flex flex-col gap-4">
               <h2 className="font-serif text-[18px] font-bold text-cream-text">
-                3. Select Payment Method
+                {t.secPaymentMethod}
               </h2>
 
               <div className="flex flex-col gap-3">
-                <label
-                  className={`rounded-xl border p-4 flex items-start gap-3.5 cursor-pointer transition-colors ${
+                <div
+                  className={`rounded-xl border p-4 transition-colors ${
                     paymentMethod === 'upi'
                       ? 'border-gold-primary bg-obsidian-elevated'
                       : 'border-glass-border bg-obsidian hover:border-gold-primary/50'
                   }`}
                 >
-                  <input
-                    type="radio"
-                    name="paymethod"
-                    value="upi"
-                    checked={paymentMethod === 'upi'}
-                    onChange={() => {
-                      setPaymentMethod('upi');
-                      setError(null);
-                    }}
-                    disabled={status !== 'idle'}
-                    className="mt-1 accent-[#E2B455] w-4 h-4 shrink-0 cursor-pointer"
-                  />
-                  <div className="flex-1 min-w-0">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-semibold text-[15px] text-cream-text inline-flex items-center gap-2">
-                        <Smartphone className="w-4 h-4 text-gold-primary shrink-0" aria-hidden="true" />
-                        <span>GPay / PhonePe / Campus UPI</span>
-                      </span>
-                      <span className="px-2 py-0.5 rounded-full bg-paid-bg border border-paid-green/40 text-paid-green text-[11px] font-semibold">
-                        Zero Fee
-                      </span>
-                    </div>
-                    {paymentMethod === 'upi' && (
-                      <div className="mt-3">
-                        <input
-                          type="text"
-                          value={upiId}
-                          onChange={(e) => setUpiId(e.target.value)}
-                          disabled={status !== 'idle'}
-                          aria-label="UPI ID"
-                          placeholder="yourname@okicici"
-                          className="w-full min-h-[42px] rounded-lg border border-glass-border bg-obsidian px-3 py-2 text-[13px] text-cream-text focus:border-gold-primary focus:outline-none"
-                        />
+                  <label className="flex items-start gap-3.5 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="paymethod"
+                      value="upi"
+                      checked={paymentMethod === 'upi'}
+                      onChange={() => {
+                        setPaymentMethod('upi');
+                        setError(null);
+                      }}
+                      disabled={status !== 'idle'}
+                      className="mt-1 accent-[#E2B455] w-4 h-4 shrink-0 cursor-pointer"
+                    />
+                    <div className="flex-1 min-w-0">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-semibold text-[15px] text-cream-text inline-flex items-center gap-2">
+                          <QrCode className="w-4 h-4 text-gold-primary shrink-0" aria-hidden="true" />
+                          <span>{t.bankQrPayTitle}</span>
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full bg-paid-bg border border-paid-green/40 text-paid-green text-[11px] font-semibold">
+                          Exact ₹{totalPrice} Lock
+                        </span>
                       </div>
-                    )}
-                  </div>
-                </label>
+                      <p className="text-[12px] text-muted-sand mt-1">
+                        {BANK_QR_CONFIG.bankName} • {BANK_QR_CONFIG.accountHolder} ({BANK_QR_CONFIG.maskedUpiId})
+                      </p>
+                    </div>
+                  </label>
+
+                  {paymentMethod === 'upi' && (
+                    <div className="mt-4 pt-4 border-t border-glass-border flex flex-col gap-4">
+                      {/* Toggle Dynamic Exact-Bill QR vs Official Bank Signed QR */}
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="inline-flex rounded-full border border-glass-border bg-obsidian p-1 gap-1">
+                          <button
+                            type="button"
+                            onClick={() => setQrView('dynamic')}
+                            className={`px-3 py-1.5 rounded-full text-[11.5px] font-semibold transition-colors cursor-pointer ${
+                              qrView === 'dynamic'
+                                ? 'bg-gold-primary text-obsidian'
+                                : 'text-muted-sand hover:text-cream-text'
+                            }`}
+                          >
+                            {t.bankQrDynamicTab} (₹{totalPrice})
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setQrView('official')}
+                            className={`px-3 py-1.5 rounded-full text-[11.5px] font-semibold transition-colors cursor-pointer ${
+                              qrView === 'official'
+                                ? 'bg-gold-primary text-obsidian'
+                                : 'text-muted-sand hover:text-cream-text'
+                            }`}
+                          >
+                            {t.bankQrOfficialTab}
+                          </button>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => setSessionRefreshKey((k) => k + 1)}
+                          disabled={sessionLoading || status !== 'idle'}
+                          className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-gold-soft hover:text-gold-primary cursor-pointer disabled:opacity-50"
+                        >
+                          <RefreshCw
+                            className={`w-3.5 h-3.5 ${sessionLoading ? 'animate-spin' : ''}`}
+                            aria-hidden="true"
+                          />
+                          <span>Refresh QR</span>
+                        </button>
+                      </div>
+
+                      {/* QR Display + Bank Metadata */}
+                      <div className="rounded-xl border border-gold-primary/35 bg-obsidian/80 p-4 flex flex-col sm:flex-row items-center gap-4">
+                        <div className="w-44 h-44 rounded-xl bg-white p-2 flex items-center justify-center shrink-0 overflow-hidden shadow-md">
+                          {qrView === 'official' ? (
+                            <img
+                              src={BANK_QR_CONFIG.staticQrImage}
+                              alt="India Post Payments Bank Official QR Code for RUDRA NARAYAN ROY"
+                              className="w-full h-full object-contain"
+                            />
+                          ) : sessionLoading ? (
+                            <Loader2 className="w-7 h-7 animate-spin text-neutral-700" aria-hidden="true" />
+                          ) : dynamicQrDataUrl ? (
+                            <img
+                              src={dynamicQrDataUrl}
+                              alt={`Exact ₹${totalPrice} UPI Payment QR for ${BANK_QR_CONFIG.accountHolder}`}
+                              className="w-full h-full object-contain"
+                            />
+                          ) : (
+                            <img
+                              src={BANK_QR_CONFIG.staticQrImage}
+                              alt="India Post Payments Bank QR Code"
+                              className="w-full h-full object-contain"
+                            />
+                          )}
+                        </div>
+
+                        <div className="flex-1 min-w-0 flex flex-col gap-2 text-center sm:text-left">
+                          <div className="inline-flex items-center justify-center sm:justify-start gap-1.5 text-[11px] font-bold uppercase tracking-wider text-gold-primary">
+                            <Landmark className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            <span>{BANK_QR_CONFIG.bankName}</span>
+                          </div>
+                          <p className="text-[14px] font-bold text-cream-text">
+                            {BANK_QR_CONFIG.accountHolder}
+                          </p>
+                          <p className="font-mono text-[12px] text-muted-sand">
+                            UPI: {BANK_QR_CONFIG.maskedUpiId}
+                          </p>
+                          <div className="inline-flex items-center justify-center sm:justify-start gap-2">
+                            <span className="px-2.5 py-1 rounded-lg bg-gold-primary/15 border border-gold-primary/40 font-mono text-[13px] font-bold text-gold-primary">
+                              Exact Bill: ₹{totalPrice}.00
+                            </span>
+                            {bankSession && (
+                              <span className="font-mono text-[11px] text-muted-sand">
+                                #{bankSession.sessionId}
+                              </span>
+                            )}
+                          </div>
+
+                          {bankSession && (
+                            <a
+                              href={bankSession.upiDeepLink}
+                              className="mt-1 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-full bg-paid-green text-obsidian text-[12.5px] font-bold hover:bg-paid-green/90 transition-colors"
+                            >
+                              <Smartphone className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                              <span>
+                                {t.bankQrOpenUpiApp} (₹{totalPrice})
+                              </span>
+                              <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
+                            </a>
+                          )}
+                        </div>
+                      </div>
+
+                      {sessionError && (
+                        <p className="text-[12px] text-amber-accent font-medium">{sessionError}</p>
+                      )}
+
+                      {/* Exact Amount & 12-Digit UTR Verification Inputs */}
+                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                        <label className="sm:col-span-5 flex flex-col gap-1.5">
+                          <span className="text-[12px] font-semibold text-gold-soft">
+                            {t.bankQrPaidAmtLabel}
+                          </span>
+                          <div className="relative flex items-center">
+                            <span className="absolute left-3 text-gold-primary font-bold" aria-hidden="true">
+                              ₹
+                            </span>
+                            <input
+                              type="number"
+                              min={1}
+                              step="1"
+                              value={paidAmountInput}
+                              onChange={(e) => {
+                                setPaidAmountInput(e.target.value);
+                                setError(null);
+                              }}
+                              disabled={status !== 'idle'}
+                              className="w-full min-h-[44px] rounded-xl border border-glass-border bg-obsidian pl-7 pr-3 py-2 font-mono text-[14px] text-cream-text focus:border-gold-primary focus:outline-none"
+                            />
+                          </div>
+                        </label>
+
+                        <label className="sm:col-span-7 flex flex-col gap-1.5">
+                          <span className="text-[12px] font-semibold text-gold-soft">
+                            {t.bankQrUtrLabel} *
+                          </span>
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            maxLength={12}
+                            value={utrInput}
+                            onChange={(e) => {
+                              setUtrInput(e.target.value.replace(/\D/g, '').slice(0, 12));
+                              setError(null);
+                            }}
+                            disabled={status !== 'idle'}
+                            placeholder={t.bankQrUtrPlaceholder}
+                            className="w-full min-h-[44px] rounded-xl border border-glass-border bg-obsidian px-3.5 py-2 font-mono text-[14px] tracking-wider text-cream-text focus:border-gold-primary focus:outline-none"
+                          />
+                        </label>
+                      </div>
+
+                      <div className="rounded-lg border border-glass-border bg-obsidian/60 px-3 py-2 flex items-start gap-2 text-[11.5px] text-muted-sand">
+                        <BadgeCheck className="w-4 h-4 text-gold-primary shrink-0 mt-0.5" aria-hidden="true" />
+                        <span>{t.bankQrHonestNote}</span>
+                      </div>
+                    </div>
+                  )}
+                </div>
 
                 <label
                   className={`rounded-xl border p-4 flex items-start gap-3.5 cursor-pointer transition-colors ${
@@ -526,64 +795,8 @@ export function PaymentCheckout({
                     </div>
                     {insufficientWallet && (
                       <p className="text-[12px] text-amber-accent mt-2 font-medium">
-                        Balance is below ₹{totalPrice}. Top up your wallet or use UPI / Card.
+                        Balance is below ₹{totalPrice}. Top up via IPPB Bank QR or pay directly above.
                       </p>
-                    )}
-                  </div>
-                </label>
-
-                <label
-                  className={`rounded-xl border p-4 flex items-start gap-3.5 cursor-pointer transition-colors ${
-                    paymentMethod === 'card'
-                      ? 'border-gold-primary bg-obsidian-elevated'
-                      : 'border-glass-border bg-obsidian hover:border-gold-primary/50'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="paymethod"
-                    value="card"
-                    checked={paymentMethod === 'card'}
-                    onChange={() => {
-                      setPaymentMethod('card');
-                      setError(null);
-                    }}
-                    disabled={status !== 'idle'}
-                    className="mt-1 accent-[#E2B455] w-4 h-4 shrink-0 cursor-pointer"
-                  />
-                  <div className="flex-1 min-w-0">
-                    <span className="font-semibold text-[15px] text-cream-text inline-flex items-center gap-2">
-                      <CreditCard className="w-4 h-4 text-gold-primary shrink-0" aria-hidden="true" />
-                      <span>Debit / Credit Card</span>
-                    </span>
-                    {paymentMethod === 'card' && (
-                      <div className="mt-3 grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-                        <input
-                          type="text"
-                          value={cardNumber}
-                          onChange={(e) => setCardNumber(e.target.value)}
-                          disabled={status !== 'idle'}
-                          aria-label="Card number"
-                          className="sm:col-span-6 rounded-lg border border-glass-border bg-obsidian px-3 py-2 font-mono text-[13px] text-cream-text"
-                        />
-                        <input
-                          type="text"
-                          value={cardExpiry}
-                          onChange={(e) => setCardExpiry(e.target.value)}
-                          disabled={status !== 'idle'}
-                          aria-label="Expiry date"
-                          className="sm:col-span-3 rounded-lg border border-glass-border bg-obsidian px-3 py-2 font-mono text-[13px] text-cream-text"
-                        />
-                        <input
-                          type="password"
-                          value={cardCvv}
-                          onChange={(e) => setCardCvv(e.target.value)}
-                          disabled={status !== 'idle'}
-                          aria-label="CVV"
-                          maxLength={4}
-                          className="sm:col-span-3 rounded-lg border border-glass-border bg-obsidian px-3 py-2 font-mono text-[13px] text-cream-text"
-                        />
-                      </div>
                     )}
                   </div>
                 </label>
@@ -696,41 +909,38 @@ export function PaymentCheckout({
                   </span>
                 </div>
               ) : (
-                <div className="flex flex-col gap-2.5">
-                  <button
-                    type="button"
-                    onClick={handleInstantSimulate}
-                    disabled={status !== 'idle' || entries.length === 0 || hasOutOfStock}
-                    className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 py-3 px-5 rounded-full bg-paid-green text-obsidian font-bold text-[14px] hover:bg-paid-green/90 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
-                  >
-                    {status === 'processing' ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                        <span>{t.paymentVerified}</span>
-                      </>
-                    ) : (
-                      <>
-                        <Zap className="w-4 h-4" aria-hidden="true" />
-                        <span>
-                          {t.simulatePayBtn} (₹{totalPrice})
-                        </span>
-                      </>
-                    )}
-                  </button>
-
-                  <button
-                    type="submit"
-                    disabled={
-                      status !== 'idle' || entries.length === 0 || insufficientWallet || hasOutOfStock
-                    }
-                    className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 py-3 px-5 rounded-full border border-gold-primary text-gold-primary font-bold text-[14px] hover:bg-gold-primary hover:text-obsidian transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
-                  >
-                    <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-                    <span>
-                      {t.payViaMethodBtn} (₹{totalPrice})
-                    </span>
-                  </button>
-                </div>
+                <button
+                  type="submit"
+                  disabled={
+                    status !== 'idle' ||
+                    entries.length === 0 ||
+                    insufficientWallet ||
+                    hasOutOfStock ||
+                    (paymentMethod === 'upi' && (!bankSession || sessionLoading))
+                  }
+                  className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 py-3 px-5 rounded-full bg-paid-green text-obsidian font-bold text-[14px] hover:bg-paid-green/90 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                >
+                  {status === 'processing' ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                      <span>{t.bankQrCheckingMsg}</span>
+                    </>
+                  ) : paymentMethod === 'upi' ? (
+                    <>
+                      <ShieldCheck className="w-4 h-4" aria-hidden="true" />
+                      <span>
+                        {t.bankQrVerifyBtn} (₹{totalPrice})
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <Wallet className="w-4 h-4" aria-hidden="true" />
+                      <span>
+                        {t.payViaMethodBtn} (₹{totalPrice})
+                      </span>
+                    </>
+                  )}
+                </button>
               )}
 
               <p className="text-[11px] text-center text-muted-sand">

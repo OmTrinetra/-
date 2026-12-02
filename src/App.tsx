@@ -359,6 +359,10 @@ export default function App() {
         paymentMethod: result.method,
         paymentMethodLabel: result.methodLabel,
         transactionRef: result.transactionRef,
+        paymentSessionId: result.paymentSessionId,
+        paymentSessionToken: result.paymentSessionToken,
+        utr: result.utr,
+        paidAmount: result.paidAmount,
       }),
     });
 

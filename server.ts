@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -5,9 +6,12 @@ import dotenv from 'dotenv';
 import { GoogleGenAI, Type } from '@google/genai';
 import {
   AnonymousFeedback,
+  BANK_QR_CONFIG,
+  BankPaymentSession,
   BREAK_SLOTS,
   BREAK_SLOT_BY_ID,
   BreakSlotId,
+  buildBankUpiUri,
   CampusDesignation,
   CanteenOrder,
   CanteenOrderItem,
@@ -667,6 +671,181 @@ function getOrCreateWallet(rawRollNo: string): WalletAccount {
   return walletStore[rollNo];
 }
 
+const PAYMENT_HMAC_SECRET =
+  process.env.PAYMENT_HMAC_SECRET ||
+  process.env.GEMINI_API_KEY ||
+  'abartan-gcetts-ippb-session-hmac-key';
+
+interface StoredPaymentSession {
+  sessionId: string;
+  rollNo: string;
+  expectedAmount: number;
+  itemsKey: string;
+  expiresAt: number;
+  used: boolean;
+  verifiedUtr?: string;
+}
+
+const paymentSessions = new Map<string, StoredPaymentSession>();
+const usedUtrSet = new Set<string>();
+
+function normalizeUtr(raw: unknown): string {
+  return typeof raw === 'string' ? raw.replace(/[\s-]/g, '').toUpperCase() : '';
+}
+
+function isValidUtr(utr: string): boolean {
+  return /^\d{12}$/.test(utr);
+}
+
+function sanitizeOrderItems(rawItems: unknown): CanteenOrderItem[] {
+  const list = Array.isArray(rawItems) ? rawItems : [];
+  const clean: CanteenOrderItem[] = [];
+  for (const entry of list) {
+    const id = typeof entry?.id === 'string' ? entry.id : '';
+    const qty = Math.max(0, Math.min(20, Math.round(Number(entry?.qty) || 0)));
+    if (MENU_BY_ID[id] && qty > 0) {
+      clean.push({ id, qty });
+    }
+  }
+  return clean;
+}
+
+function buildItemsKey(items: CanteenOrderItem[]): string {
+  return [...items]
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .map((item) => `${item.id}:${item.qty}`)
+    .join('|');
+}
+
+interface PaymentTokenPayload {
+  sessionId: string;
+  rollNo: string;
+  expectedAmount: number;
+  itemsKey: string;
+  expiresAt: number;
+}
+
+function signPaymentSession(payload: PaymentTokenPayload): string {
+  const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', PAYMENT_HMAC_SECRET)
+    .update(encoded)
+    .digest('base64url');
+  return `${encoded}.${sig}`;
+}
+
+function verifyPaymentSessionToken(token: string): PaymentTokenPayload | null {
+  if (!token || !token.includes('.')) return null;
+  const [encoded, sig] = token.split('.');
+  if (!encoded || !sig) return null;
+  const expectedSig = crypto
+    .createHmac('sha256', PAYMENT_HMAC_SECRET)
+    .update(encoded)
+    .digest('base64url');
+  const sigBuf = Buffer.from(sig);
+  const expectedBuf = Buffer.from(expectedSig);
+  if (sigBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(sigBuf, expectedBuf)) {
+    return null;
+  }
+  try {
+    const parsed = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as PaymentTokenPayload;
+    if (
+      typeof parsed?.sessionId !== 'string' ||
+      typeof parsed?.rollNo !== 'string' ||
+      typeof parsed?.expectedAmount !== 'number' ||
+      typeof parsed?.itemsKey !== 'string' ||
+      typeof parsed?.expiresAt !== 'number'
+    ) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function validateBankQrSubmission(params: {
+  sessionId: string;
+  sessionToken: string;
+  rollNo: string;
+  orderTotal: number;
+  itemsKey: string;
+  utr: string;
+  paidAmount: number;
+}): { ok: true; sessionId: string; utr: string } | { ok: false; status: number; error: string } {
+  const { sessionId, sessionToken, rollNo, orderTotal, itemsKey, utr, paidAmount } = params;
+
+  const decoded = verifyPaymentSessionToken(sessionToken);
+  if (!decoded || decoded.sessionId !== sessionId) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'Payment QR session is invalid or missing. Please refresh the payment QR and try again.',
+    };
+  }
+
+  if (Date.now() > decoded.expiresAt) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'Payment QR session expired. Please generate a fresh exact-amount QR.',
+    };
+  }
+
+  if (decoded.rollNo !== rollNo) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'Roll / Employee ID changed after generating the payment QR. Please verify with updated ID.',
+    };
+  }
+
+  if (decoded.expectedAmount !== orderTotal || decoded.itemsKey !== itemsKey) {
+    return {
+      ok: false,
+      status: 409,
+      error: `Order items or bill changed (current bill ₹${orderTotal}). Please pay the exact ₹${orderTotal} QR.`,
+    };
+  }
+
+  const stored = paymentSessions.get(sessionId);
+  if (stored && stored.used) {
+    return {
+      ok: false,
+      status: 409,
+      error: 'This payment session has already been used to generate a bill.',
+    };
+  }
+
+  if (!isValidUtr(utr)) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'Enter the valid 12-digit UPI UTR / Reference number from your payment receipt.',
+    };
+  }
+
+  if (usedUtrSet.has(utr)) {
+    return {
+      ok: false,
+      status: 409,
+      error: `UTR ${utr} has already been used for an earlier order or top-up.`,
+    };
+  }
+
+  if (!Number.isFinite(paidAmount) || Math.round(paidAmount * 100) !== Math.round(orderTotal * 100)) {
+    return {
+      ok: false,
+      status: 400,
+      error: `Exact payment check failed: ordered bill is ₹${orderTotal}, but entered paid amount is ₹${
+        Number.isFinite(paidAmount) ? paidAmount : 0
+      }.`,
+    };
+  }
+
+  return { ok: true, sessionId, utr };
+}
+
 function isItemInStock(id: string): boolean {
   return !outOfStockIdsSet.has(id);
 }
@@ -1055,7 +1234,30 @@ app.post('/api/wallet/:rollNo/topup', (req, res) => {
   const methodLabel =
     typeof req.body?.methodLabel === 'string' && req.body.methodLabel.trim()
       ? req.body.methodLabel.trim().slice(0, 60)
-      : 'UPI Wallet Recharge';
+      : 'IPPB Bank QR (UPI)';
+  const requiresUtr = Boolean(req.body?.requiresUtr);
+  const utr = normalizeUtr(req.body?.utr);
+  const paidAmount = Number(req.body?.paidAmount ?? rawAmount);
+
+  if (requiresUtr || utr.length > 0) {
+    if (!isValidUtr(utr)) {
+      res.status(400).json({ error: 'Please enter the valid 12-digit UPI UTR number after paying via Bank QR.' });
+      return;
+    }
+    if (usedUtrSet.has(utr)) {
+      res.status(409).json({ error: `UTR ${utr} has already been used. Please enter a new transaction UTR.` });
+      return;
+    }
+    if (!Number.isFinite(paidAmount) || Math.round(paidAmount) !== rawAmount) {
+      res.status(400).json({
+        error: `Exact amount mismatch: top-up is ₹${rawAmount}, but paid amount is ₹${
+          Number.isFinite(paidAmount) ? paidAmount : 0
+        }.`,
+      });
+      return;
+    }
+    usedUtrSet.add(utr);
+  }
 
   const wallet = getOrCreateWallet(rollNo);
   const nowStr = `Today, ${new Date().toLocaleTimeString('en-IN', {
@@ -1069,12 +1271,112 @@ app.post('/api/wallet/:rollNo/topup', (req, res) => {
     type: 'credit',
     amount: rawAmount,
     title: `Added ₹${rawAmount} to Wallet`,
-    methodLabel,
+    methodLabel: utr ? `${methodLabel} • UTR ${utr}` : methodLabel,
     createdAt: nowStr,
   };
   wallet.transactions.unshift(tx);
 
   res.status(200).json({ wallet, transaction: tx });
+});
+
+app.post('/api/payments/session', (req, res) => {
+  const rollNo = typeof req.body?.rollNo === 'string' ? req.body.rollNo.trim().toUpperCase() : '';
+  if (!rollNo) {
+    res.status(400).json({ error: 'Roll Number or Employee ID is required to lock your payment QR.' });
+    return;
+  }
+
+  const cleanItems = sanitizeOrderItems(req.body?.items);
+  if (cleanItems.length === 0) {
+    res.status(400).json({ error: 'Cart must contain at least one valid menu item.' });
+    return;
+  }
+
+  const unavailableItems = cleanItems
+    .filter(({ id }) => !isItemInStock(id))
+    .map(({ id }) => MENU_BY_ID[id]?.name ?? id);
+  if (unavailableItems.length > 0) {
+    res.status(409).json({
+      error: `Out of Stock: ${unavailableItems.join(', ')}. Please remove unavailable items first.`,
+      outOfStockIds: getOutOfStockIds(),
+    });
+    return;
+  }
+
+  const expectedAmount = calculateItemsTotal(cleanItems);
+  const itemsKey = buildItemsKey(cleanItems);
+  const sessionId = `ABPAY-${Math.floor(100000 + Math.random() * 899999)}`;
+  const expiresAt = Date.now() + 30 * 60_000;
+
+  const sessionToken = signPaymentSession({
+    sessionId,
+    rollNo,
+    expectedAmount,
+    itemsKey,
+    expiresAt,
+  });
+
+  paymentSessions.set(sessionId, {
+    sessionId,
+    rollNo,
+    expectedAmount,
+    itemsKey,
+    expiresAt,
+    used: false,
+  });
+
+  const session: BankPaymentSession = {
+    sessionId,
+    sessionToken,
+    expectedAmount,
+    upiDeepLink: buildBankUpiUri(expectedAmount, sessionId, 'Abartan Bill'),
+    bankName: BANK_QR_CONFIG.bankName,
+    accountHolder: BANK_QR_CONFIG.accountHolder,
+    maskedUpiId: BANK_QR_CONFIG.maskedUpiId,
+    staticQrImage: BANK_QR_CONFIG.staticQrImage,
+    expiresAt,
+  };
+
+  res.status(201).json({ session });
+});
+
+app.post('/api/payments/verify', (req, res) => {
+  const rollNo = typeof req.body?.rollNo === 'string' ? req.body.rollNo.trim().toUpperCase() : '';
+  const sessionId = typeof req.body?.sessionId === 'string' ? req.body.sessionId.trim() : '';
+  const sessionToken = typeof req.body?.sessionToken === 'string' ? req.body.sessionToken.trim() : '';
+  const utr = normalizeUtr(req.body?.utr);
+  const paidAmount = Number(req.body?.paidAmount);
+  const cleanItems = sanitizeOrderItems(req.body?.items);
+
+  if (!rollNo || cleanItems.length === 0) {
+    res.status(400).json({ error: 'Roll Number and valid order items are required.' });
+    return;
+  }
+
+  const orderTotal = calculateItemsTotal(cleanItems);
+  const check = validateBankQrSubmission({
+    sessionId,
+    sessionToken,
+    rollNo,
+    orderTotal,
+    itemsKey: buildItemsKey(cleanItems),
+    utr,
+    paidAmount,
+  });
+
+  if (!check.ok) {
+    res.status(check.status).json({ verified: false, error: check.error });
+    return;
+  }
+
+  res.status(200).json({
+    verified: true,
+    sessionId: check.sessionId,
+    utr: check.utr,
+    expectedAmount: orderTotal,
+    bankName: BANK_QR_CONFIG.bankName,
+    accountHolder: BANK_QR_CONFIG.accountHolder,
+  });
 });
 
 app.post('/api/orders', (req, res) => {
@@ -1093,16 +1395,12 @@ app.post('/api/orders', (req, res) => {
   const arrivalTime =
     orderMode === 'instant' ? 'Waiting in Canteen' : rawArrival || slot.shortLabel;
 
-  const rawItems = Array.isArray(req.body?.items) ? req.body.items : [];
-  const paymentMethod =
-    req.body?.paymentMethod === 'wallet' || req.body?.paymentMethod === 'card'
-      ? req.body.paymentMethod
-      : 'upi';
-  const paymentMethodLabel =
+  const paymentMethod = req.body?.paymentMethod === 'wallet' ? 'wallet' : 'upi';
+  let paymentMethodLabel =
     typeof req.body?.paymentMethodLabel === 'string' && req.body.paymentMethodLabel.trim()
       ? req.body.paymentMethodLabel.trim()
-      : 'UPI Instant Pay';
-  const transactionRef =
+      : 'IPPB Bank QR (UPI Verified)';
+  let transactionRef =
     typeof req.body?.transactionRef === 'string' && req.body.transactionRef.trim()
       ? req.body.transactionRef.trim()
       : `TXN${Math.floor(10000000 + Math.random() * 89999999)}`;
@@ -1117,14 +1415,7 @@ app.post('/api/orders', (req, res) => {
     return;
   }
 
-  const cleanItems: CanteenOrderItem[] = [];
-  for (const entry of rawItems) {
-    const id = typeof entry?.id === 'string' ? entry.id : '';
-    const qty = Math.max(0, Math.min(20, Math.round(Number(entry?.qty) || 0)));
-    if (MENU_BY_ID[id] && qty > 0) {
-      cleanItems.push({ id, qty });
-    }
-  }
+  const cleanItems = sanitizeOrderItems(req.body?.items);
 
   if (cleanItems.length === 0) {
     res.status(400).json({ error: 'Your order must include at least one valid menu item.' });
@@ -1158,7 +1449,7 @@ app.post('/api/orders', (req, res) => {
       res.status(409).json({
         error: `Insufficient Canteen Wallet balance (₹${wallet.balance}). Add ₹${
           orderTotal - wallet.balance
-        } more or pay via UPI / Card.`,
+        } more or pay via IPPB Bank QR.`,
         wallet,
       });
       return;
@@ -1174,6 +1465,38 @@ app.post('/api/orders', (req, res) => {
       createdAt: `Today, ${nowStr}`,
     });
     updatedWallet = wallet;
+    paymentMethodLabel = 'Canteen Wallet (Verified)';
+  } else {
+    const sessionId =
+      typeof req.body?.paymentSessionId === 'string' ? req.body.paymentSessionId.trim() : '';
+    const sessionToken =
+      typeof req.body?.paymentSessionToken === 'string' ? req.body.paymentSessionToken.trim() : '';
+    const utr = normalizeUtr(req.body?.utr);
+    const paidAmount = Number(req.body?.paidAmount);
+
+    const check = validateBankQrSubmission({
+      sessionId,
+      sessionToken,
+      rollNo,
+      orderTotal,
+      itemsKey: buildItemsKey(cleanItems),
+      utr,
+      paidAmount,
+    });
+
+    if (!check.ok) {
+      res.status(check.status).json({ error: check.error });
+      return;
+    }
+
+    usedUtrSet.add(check.utr);
+    const stored = paymentSessions.get(check.sessionId);
+    if (stored) {
+      stored.used = true;
+      stored.verifiedUtr = check.utr;
+    }
+    paymentMethodLabel = `${BANK_QR_CONFIG.bankName} QR • Exact ₹${orderTotal} Verified`;
+    transactionRef = `UTR-${check.utr}`;
   }
 
   const newOrder: CanteenOrder = {

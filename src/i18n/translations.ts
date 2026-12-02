@@ -153,6 +153,16 @@ export interface UiDictionary {
   amountPayable: string;
   timingLabel: string;
   paymentVerified: string;
+  bankQrPayTitle: string;
+  bankQrDynamicTab: string;
+  bankQrOfficialTab: string;
+  bankQrOpenUpiApp: string;
+  bankQrPaidAmtLabel: string;
+  bankQrUtrLabel: string;
+  bankQrUtrPlaceholder: string;
+  bankQrVerifyBtn: string;
+  bankQrCheckingMsg: string;
+  bankQrHonestNote: string;
 
   // Authority / Kitchen Console
   kitchenTitle: string;
@@ -370,7 +380,18 @@ export const UI_TRANSLATIONS: Record<LanguageCode, UiDictionary> = {
     orderSummary: 'Order Summary',
     amountPayable: 'Amount Payable',
     timingLabel: 'Timing',
-    paymentVerified: 'Payment Verified! Generating Digital Bill...',
+    paymentVerified: 'Exact Payment Verified! Generating Digital Bill...',
+    bankQrPayTitle: 'Pay via India Post Payments Bank QR',
+    bankQrDynamicTab: 'Exact Bill QR',
+    bankQrOfficialTab: 'Official Bank QR Card',
+    bankQrOpenUpiApp: 'Open UPI App & Pay',
+    bankQrPaidAmtLabel: 'Exact Amount Paid (₹)',
+    bankQrUtrLabel: '12-Digit UPI UTR / Reference No.',
+    bankQrUtrPlaceholder: 'Enter 12-digit UTR e.g. 412895031842',
+    bankQrVerifyBtn: 'Verify Exact Payment & Generate Bill',
+    bankQrCheckingMsg: 'Checking exact bill amount & UTR...',
+    bankQrHonestNote:
+      'QR & UPI link lock the exact ₹ bill amount. Enter your 12-digit UTR after paying so we verify exact bill match & UTR uniqueness before issuing your bill.',
 
     kitchenTitle: 'Canteen Authority & Kitchen Console',
     liveSync: 'Live Sync',
@@ -583,7 +604,18 @@ export const UI_TRANSLATIONS: Record<LanguageCode, UiDictionary> = {
     orderSummary: 'অর্ডার সারাংশ',
     amountPayable: 'প্রদেয় পরিমাণ',
     timingLabel: 'সময়',
-    paymentVerified: 'পেমেন্ট সফল! ডিজিটাল বিল তৈরি হচ্ছে...',
+    paymentVerified: 'সঠিক পেমেন্ট যাচাই সফল! ডিজিটাল বিল তৈরি হচ্ছে...',
+    bankQrPayTitle: 'India Post Payments Bank QR দিয়ে পেমেন্ট করুন',
+    bankQrDynamicTab: 'সঠিক টাকার QR',
+    bankQrOfficialTab: 'অফিসিয়াল ব্যাংক QR কার্ড',
+    bankQrOpenUpiApp: 'UPI অ্যাপে পেমেন্ট করুন',
+    bankQrPaidAmtLabel: 'পরিশোধিত সঠিক পরিমাণ (₹)',
+    bankQrUtrLabel: '১২-অঙ্কের UPI UTR / রেফারেন্স নম্বর',
+    bankQrUtrPlaceholder: '১২-অঙ্কের UTR লিখুন (যেমন 412895031842)',
+    bankQrVerifyBtn: 'পেমেন্ট যাচাই করুন ও বিল তৈরি করুন',
+    bankQrCheckingMsg: 'সঠিক বিল ও UTR যাচাই করা হচ্ছে...',
+    bankQrHonestNote:
+      'এই QR ও UPI লিঙ্কে আপনার বিলের সঠিক টাকা লক করা আছে। পেমেন্টের পর ১২-অঙ্কের UTR লিখলে সঠিক টাকা যাচাই করে তবেই ডিজিটাল বিল তৈরি হবে।',
 
     kitchenTitle: 'ক্যান্টিন কর্তৃপক্ষ ও কিচেন কনসোল',
     liveSync: 'লাইভ সিঙ্ক',
@@ -796,7 +828,18 @@ export const UI_TRANSLATIONS: Record<LanguageCode, UiDictionary> = {
     orderSummary: 'ऑर्डर सारांश',
     amountPayable: 'देय राशि',
     timingLabel: 'समय',
-    paymentVerified: 'भुगतान सत्यापित! डिजिटल बिल बन रहा है...',
+    paymentVerified: 'सटीक भुगतान सत्यापित! डिजिटल बिल बन रहा है...',
+    bankQrPayTitle: 'India Post Payments Bank QR से भुगतान करें',
+    bankQrDynamicTab: 'सटीक बिल QR',
+    bankQrOfficialTab: 'आधिकारिक बैंक QR कार्ड',
+    bankQrOpenUpiApp: 'UPI ऐप खोलें और भुगतान करें',
+    bankQrPaidAmtLabel: 'भुगतान की सटीक राशि (₹)',
+    bankQrUtrLabel: '12-अंकों का UPI UTR / रेफ़रेंस नंबर',
+    bankQrUtrPlaceholder: '12-अंकों का UTR दर्ज करें जैसे 412895031842',
+    bankQrVerifyBtn: 'भुगतान जाँचें और डिजिटल बिल बनाएँ',
+    bankQrCheckingMsg: 'सटीक बिल राशि और UTR की जाँच हो रही है...',
+    bankQrHonestNote:
+      'QR और UPI लिंक में आपका सटीक बिल लॉक है। भुगतान के बाद 12-अंकों का UTR दर्ज करें—सटीक राशि की जाँच के बाद ही बिल बनेगा।',
 
     kitchenTitle: 'कैंटीन प्रबंधन और किचन कंसोल',
     liveSync: 'लाइव सिंक',

@@ -92,6 +92,43 @@ export interface WalletAccount {
   transactions: WalletTransaction[];
 }
 
+export const BANK_QR_CONFIG = {
+  bankName: 'India Post Payments Bank',
+  accountHolder: 'RUDRA NARAYAN ROY',
+  upiId: '8101368117@postbank',
+  maskedUpiId: 'XXXXXX8117@postbank',
+  staticQrImage: '/src/assets/images/ippb_bank_qr.jpg',
+} as const;
+
+export function buildBankUpiUri(
+  amount: number,
+  referenceId: string,
+  notePrefix = 'Abartan Canteen'
+): string {
+  const safeAmount = Math.max(1, Number(amount) || 0).toFixed(2);
+  const params = new URLSearchParams({
+    pa: BANK_QR_CONFIG.upiId,
+    pn: BANK_QR_CONFIG.accountHolder,
+    am: safeAmount,
+    cu: 'INR',
+    tr: referenceId,
+    tn: `${notePrefix} ${referenceId}`,
+  });
+  return `upi://pay?${params.toString()}`;
+}
+
+export interface BankPaymentSession {
+  sessionId: string;
+  sessionToken: string;
+  expectedAmount: number;
+  upiDeepLink: string;
+  bankName: string;
+  accountHolder: string;
+  maskedUpiId: string;
+  staticQrImage: string;
+  expiresAt: number;
+}
+
 export interface CanteenOrderItem {
   id: string;
   qty: number;
