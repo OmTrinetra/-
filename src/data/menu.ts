@@ -236,23 +236,38 @@ export const BREAK_SLOT_BY_ID: Record<BreakSlotId, BreakSlotConfig> = Object.fro
   BREAK_SLOTS.map((slot) => [slot.id, slot])
 ) as Record<BreakSlotId, BreakSlotConfig>;
 
-export const HERO_IMAGE_URL = '/src/assets/images/bengal_adda_2.jpg';
+export const HERO_IMAGE_URL = '/src/assets/images/mural_pujo_feast.jpg';
 
 export const HERO_MEMORY_GALLERY = [
   {
+    src: '/src/assets/images/mural_pujo_feast.jpg',
+    alt: 'Nostalgic Bengali festival wall painting of college friends sharing a canteen feast under fairy lights',
+    caption: 'উৎসবের দেয়ালচিত্র • Campus Fest & Feast',
+  },
+  {
+    src: '/src/assets/images/mural_farewell_memory.jpg',
+    alt: 'Festival wall mural painting of college friends clinking earthen tea cups beneath marigold arches',
+    caption: 'সোনালি বিকেলের আড্ডা • Tea Cups & Forever Bonds',
+  },
+  {
+    src: '/src/assets/images/mural_adda_chai.jpg',
+    alt: 'Bengali Patachitra and Santiniketan wall painting style friends laughing over kulhad chai and snacks',
+    caption: 'ভালোবাসার আড্ডা • Stories Over Kulhad Chai',
+  },
+  {
     src: '/src/assets/images/bengal_adda_2.jpg',
     alt: 'Students and friends chilling, talking, and eating together across canteen tables',
-    caption: 'Tables of Adda • Between Lectures',
+    caption: 'ক্লাসের ফাঁকে আড্ডা • Between Lectures',
   },
   {
     src: '/src/assets/images/kolkata_ch_coffee.jpg',
     alt: 'College friends sharing hot coffee cups and conversations at a wooden canteen table',
-    caption: 'Hot Cups & Endless Stories',
+    caption: 'এক কাপ কফি • Endless Stories',
   },
   {
     src: '/src/assets/images/friends_chilling.jpg',
     alt: 'Friends laughing and sharing plates of food together during a break',
-    caption: 'Shared Plates, Lifelong Bonds',
+    caption: 'বন্ধুত্বের স্বাদ • Shared Plates, Lifelong Bonds',
   },
 ] as const;
 

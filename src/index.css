@@ -38,3 +38,50 @@
     scrollbar-color: #2E2821 transparent;
   }
 }
+
+@keyframes memory-kenburns-a {
+  0% {
+    transform: scale(1.06) translate3d(-1.5%, 0.8%, 0);
+  }
+  100% {
+    transform: scale(1.16) translate3d(1.8%, -1.2%, 0);
+  }
+}
+
+@keyframes memory-kenburns-b {
+  0% {
+    transform: scale(1.12) translate3d(1.5%, -0.8%, 0);
+  }
+  100% {
+    transform: scale(1.06) translate3d(-1.6%, 1.2%, 0);
+  }
+}
+
+@keyframes memory-film-flicker {
+  0%, 100% {
+    opacity: 0.14;
+  }
+  50% {
+    opacity: 0.22;
+  }
+}
+
+.animate-memory-a {
+  animation: memory-kenburns-a 14s ease-in-out infinite alternate;
+}
+
+.animate-memory-b {
+  animation: memory-kenburns-b 14s ease-in-out infinite alternate;
+}
+
+.animate-film-glow {
+  animation: memory-film-flicker 5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-memory-a,
+  .animate-memory-b,
+  .animate-film-glow {
+    animation: none;
+  }
+}
