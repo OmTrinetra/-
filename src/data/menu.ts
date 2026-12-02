@@ -74,6 +74,11 @@ export interface RecommendedComboOption {
   benefits: string[];
 }
 
+export interface SeparateRecommendation {
+  id: string;
+  reason: string;
+}
+
 export type WalletTransactionType = 'credit' | 'debit';
 
 export interface WalletTransaction {

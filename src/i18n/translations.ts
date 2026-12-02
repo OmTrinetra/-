@@ -95,6 +95,11 @@ export interface UiDictionary {
   aiAddedBtn: string;
   aiOutOfStockBtn: string;
   aiOptionLabel: string;
+  aiCombosHeading: string;
+  aiSeparateHeading: string;
+  aiSeparateSub: string;
+  aiAddSingleBtn: string;
+  aiMoodLabel: string;
 
   // Menu Section & Dietary
   menuOverline: string;
@@ -324,6 +329,11 @@ export const UI_TRANSLATIONS: Record<LanguageCode, UiDictionary> = {
     aiAddedBtn: 'Added to Cart',
     aiOutOfStockBtn: 'Out of Stock',
     aiOptionLabel: 'Option',
+    aiCombosHeading: 'Recommended Meal Combinations',
+    aiSeparateHeading: 'Or Pick Separate Menu Items',
+    aiSeparateSub: 'Individual dishes & drinks matching your mood under ₹',
+    aiAddSingleBtn: '+ Add',
+    aiMoodLabel: 'Pick Mood / Vibe:',
 
     menuOverline: 'Our Canteen Menu • Live Prep Times',
     menuHeading: 'Pre-Order Ahead of the Bell',
@@ -548,6 +558,11 @@ export const UI_TRANSLATIONS: Record<LanguageCode, UiDictionary> = {
     aiAddedBtn: 'কার্টে যোগ হয়েছে',
     aiOutOfStockBtn: 'স্টক শেষ',
     aiOptionLabel: 'অপশন',
+    aiCombosHeading: 'পছন্দের মিল কম্বিনেশন',
+    aiSeparateHeading: 'অথবা আলাদা খাবার বেছে নিন',
+    aiSeparateSub: 'আপনার মুড ও বাজেটের মধ্যে একক খাবার ও পানীয় — ₹',
+    aiAddSingleBtn: '+ যোগ',
+    aiMoodLabel: 'মুড / পছন্দ বেছে নিন:',
 
     menuOverline: 'আমাদের ক্যান্টিন মেনু • প্রস্তুতির সময়',
     menuHeading: 'বেল বাজার আগেই প্রি-অর্ডার করুন',
@@ -772,6 +787,11 @@ export const UI_TRANSLATIONS: Record<LanguageCode, UiDictionary> = {
     aiAddedBtn: 'कार्ट में जुड़ गया',
     aiOutOfStockBtn: 'स्टॉक ख़त्म',
     aiOptionLabel: 'विकल्प',
+    aiCombosHeading: 'सुझाए गए मील कॉम्बिनेशन',
+    aiSeparateHeading: 'या अलग-अलग आइटम चुनें',
+    aiSeparateSub: 'आपके मूड और बजट के भीतर मेन्यू के सिंगल आइटम — ₹',
+    aiAddSingleBtn: '+ जोड़ें',
+    aiMoodLabel: 'मूड / पसंद चुनें:',
 
     menuOverline: 'हमारा कैंटीन मेन्यू • तैयारी का समय',
     menuHeading: 'घंटी बजने से पहले प्री-ऑर्डर करें',

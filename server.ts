@@ -23,11 +23,13 @@ import {
   FeedbackSummary,
   ItemRatingSummary,
   ItemReview,
+  MenuItem,
   MENU_BY_ID,
   MENU_ITEMS,
   OrderMode,
   OrderStatus,
   RecommendedComboOption,
+  SeparateRecommendation,
   SlotAvailability,
   WalletAccount,
   WalletTransaction,
@@ -946,25 +948,182 @@ function makeComboOption(
   };
 }
 
+function scoreItemByMoodAndPreference(item: MenuItem, craving: string, budget: number): number {
+  const text = craving.toLowerCase();
+  const hay = `${item.name} ${item.description} ${item.tag} ${item.category}`.toLowerCase();
+  let score = 0;
+
+  // Direct token overlap with menu name/description/tag
+  const tokens = text
+    .split(/[^a-z0-9]+/)
+    .filter((tok) => tok.length >= 3 && !['the', 'and', 'for', 'with', 'under', 'want', 'mood', 'eat', 'meal', 'some', 'have'].includes(tok));
+  for (const tok of tokens) {
+    if (hay.includes(tok)) score += 9;
+  }
+
+  // Mood / craving semantic buckets
+  if (/spicy|crispy|chilli|fried|masala|tangy|pakora|cutlet|roll|samosa|kosha/.test(text)) {
+    if (/chilli|kosha|pakora|cutlet|samosa|roll|aloo_dum|chana|egg_fry|lime/.test(item.id) || /spicy|crispy|masala/.test(hay)) {
+      score += 8;
+    }
+  }
+  if (/filling|heavy|hungry|lunch|dinner|thali|comfort|full|rice|meal/.test(text)) {
+    if (item.category === 'main_course' || item.category === 'combos' || item.category === 'curry') {
+      score += 8;
+    }
+  }
+  if (/light|quick|fast|urgent|rush|5\s*min|10\s*min|break|snack/.test(text)) {
+    if (item.prepTimeMins <= 4) score += 7;
+    if (item.category === 'starter' || item.category === 'beverages' || item.category === 'desserts') score += 4;
+  }
+  if (/chai|tea|coffee|adda|rain|rainy|evening|chill|friends|story|stories/.test(text)) {
+    if (/chai|coffee|samosa|cutlet|pakora|toast|cake|biscuit|parle|bourbon/.test(item.id) || item.category === 'beverages') {
+      score += 9;
+    }
+  }
+  if (/cool|cold|refresh|thirsty|summer|drink|hot weather|lassi|soda/.test(text)) {
+    if (item.category === 'soft_drinks' || item.category === 'ice_cream' || item.id === 'cold_coffee' || item.id === 'lime_soda' || item.id === 'amul_lassi') {
+      score += 9;
+    }
+  }
+  if (/sweet|dessert|happy|treat|celebrat|ice|chocolate|brownie|doi|rosogolla|gulab/.test(text)) {
+    if (item.category === 'desserts' || item.category === 'ice_cream') {
+      score += 9;
+    }
+  }
+  if (/protein|gym|energy|tired|study|exam|focus|brain/.test(text)) {
+    if (/egg|chicken|fish|paneer|lassi|coffee|brain|protein|orsl/.test(item.id)) {
+      score += 8;
+    }
+  }
+
+  // Value relevance so ₹5 packets don't crowd out real meals on larger budgets
+  if (budget >= 60 && item.price >= Math.min(20, budget * 0.3)) {
+    score += 3;
+  }
+
+  // Subtle random jitter for variety on shuffle
+  return score + Math.random() * 2.5;
+}
+
+function buildPreferenceReason(item: MenuItem, craving: string): string {
+  const text = craving.toLowerCase();
+  if (/spicy|crispy/.test(text) && (item.category === 'starter' || item.category === 'curry')) {
+    return `Bold flavour • ~${item.prepTimeMins}m prep`;
+  }
+  if (/chai|coffee|adda|rain|evening|chill/.test(text) && (item.category === 'beverages' || item.category === 'starter')) {
+    return `Adda classic • ~${item.prepTimeMins}m`;
+  }
+  if (/sweet|treat|cool|cold|ice/.test(text) && (item.category === 'ice_cream' || item.category === 'desserts' || item.category === 'soft_drinks')) {
+    return `Mood refresher • ₹${item.price}`;
+  }
+  if (item.prepTimeMins <= 3) {
+    return `Fastest ~${item.prepTimeMins}m pickup`;
+  }
+  return `${item.tag || item.category.replace('_', ' ')} • ~${item.prepTimeMins}m`;
+}
+
+function buildSeparateRecommendations(
+  budget: number,
+  craving: string,
+  diet: DietaryFilter,
+  preferredIds: string[] = [],
+  preferredReasons: Record<string, string> = {}
+): SeparateRecommendation[] {
+  const text = craving.toLowerCase();
+  const inferredVeg =
+    diet === 'veg' ||
+    (/(\bpure veg\b|\bveg only\b|\bvegetarian\b|\bsattvic\b)/.test(text) &&
+      !/non-?veg|egg|chicken|fish/.test(text));
+  const inferredNonVeg =
+    diet === 'non_veg' ||
+    (/non-?veg|\begg\b|\bchicken\b|\bfish\b/.test(text) && !/\bveg only\b|\bpure veg\b/.test(text));
+  const effectiveDiet: DietaryFilter = inferredVeg ? 'veg' : inferredNonVeg ? 'non_veg' : diet;
+
+  let pool = MENU_ITEMS.filter(
+    (item) =>
+      item.price <= budget &&
+      item.category !== 'combos' &&
+      isItemInStock(item.id) &&
+      matchesDiet(item.isVeg, effectiveDiet)
+  );
+  if (pool.length === 0) {
+    pool = MENU_ITEMS.filter(
+      (item) => item.price <= budget && isItemInStock(item.id) && matchesDiet(item.isVeg, effectiveDiet)
+    );
+  }
+  if (pool.length === 0) {
+    pool = MENU_ITEMS.filter((item) => item.price <= budget && isItemInStock(item.id));
+  }
+
+  const ranked = [...pool].sort(
+    (a, b) => scoreItemByMoodAndPreference(b, craving, budget) - scoreItemByMoodAndPreference(a, craving, budget)
+  );
+
+  const result: SeparateRecommendation[] = [];
+  const usedIds = new Set<string>();
+
+  for (const id of preferredIds) {
+    const item = MENU_BY_ID[id];
+    if (
+      !item ||
+      usedIds.has(id) ||
+      item.price > budget ||
+      !isItemInStock(id) ||
+      !matchesDiet(item.isVeg, effectiveDiet)
+    ) {
+      continue;
+    }
+    usedIds.add(id);
+    result.push({
+      id,
+      reason: preferredReasons[id]?.trim() || buildPreferenceReason(item, craving),
+    });
+    if (result.length >= 6) return result;
+  }
+
+  // Pick diverse categories first so user sees mains/starters/drinks/desserts separately
+  const seenCats = new Set<string>();
+  for (const item of ranked) {
+    if (usedIds.has(item.id) || seenCats.has(item.category)) continue;
+    usedIds.add(item.id);
+    seenCats.add(item.category);
+    result.push({ id: item.id, reason: buildPreferenceReason(item, craving) });
+    if (result.length >= 6) return result;
+  }
+
+  for (const item of ranked) {
+    if (usedIds.has(item.id)) continue;
+    usedIds.add(item.id);
+    result.push({ id: item.id, reason: buildPreferenceReason(item, craving) });
+    if (result.length >= 6) break;
+  }
+
+  return result;
+}
+
 function buildShuffledComboOptions(
   budget: number,
   craving: string,
   diet: DietaryFilter = 'all',
-  primaryOption?: RecommendedComboOption
+  primaryOptions: RecommendedComboOption[] = []
 ): {
   itemIds: string[];
   total: number;
   note: string;
   benefits: string[];
   options: RecommendedComboOption[];
+  separateItems: SeparateRecommendation[];
 } {
   const text = craving.toLowerCase();
   const inferredVeg =
     diet === 'veg' ||
-    (/veg|paneer|samosa|puri|chai|coffee|biscuit|cake|lime|ice|dessert/.test(text) &&
-      !/egg|chicken|fish|non-veg/.test(text));
-  const effectiveDiet: DietaryFilter =
-    diet === 'non_veg' ? 'non_veg' : inferredVeg ? 'veg' : 'all';
+    (/(\bpure veg\b|\bveg only\b|\bvegetarian\b|paneer|samosa|puri|chai|coffee|biscuit|cake|lime|ice|dessert)/.test(text) &&
+      !/egg|chicken|fish|non-?veg/.test(text));
+  const inferredNonVeg =
+    diet === 'non_veg' ||
+    (/non-?veg|\begg\b|\bchicken\b|\bfish\b/.test(text) && !/\bveg only\b|\bpure veg\b/.test(text));
+  const effectiveDiet: DietaryFilter = inferredVeg ? 'veg' : inferredNonVeg ? 'non_veg' : 'all';
 
   let available = MENU_ITEMS.filter(
     (item) =>
@@ -976,21 +1135,25 @@ function buildShuffledComboOptions(
     available = MENU_ITEMS.filter((item) => item.price <= budget && isItemInStock(item.id));
   }
 
+  available = [...available].sort(
+    (a, b) => scoreItemByMoodAndPreference(b, craving, budget) - scoreItemByMoodAndPreference(a, craving, budget)
+  );
+
   const isDrinkOrSweet = (cat: string) =>
     cat === 'soft_drinks' || cat === 'beverages' || cat === 'ice_cream' || cat === 'desserts';
 
-  // Build diverse popular buckets and Fisher-Yates shuffle each bucket every request
-  const popularMain = shuffleArray(
-    available.filter(
-      (i) =>
-        i.category === 'combos' ||
-        i.category === 'main_course' ||
-        i.category === 'curry' ||
-        i.category === 'starter'
-    )
+  // Keep mood-best items at the top while adding variety via partial bucket shuffling
+  const topMains = available.filter(
+    (i) =>
+      i.category === 'combos' ||
+      i.category === 'main_course' ||
+      i.category === 'curry' ||
+      i.category === 'starter'
   );
+  const popularMain = [...topMains.slice(0, 4), ...shuffleArray(topMains.slice(4))];
   const fastExpress = shuffleArray(available.filter((i) => i.prepTimeMins <= 4));
-  const sides = shuffleArray(available.filter((i) => isDrinkOrSweet(i.category)));
+  const allSides = available.filter((i) => isDrinkOrSweet(i.category));
+  const sides = [...allSides.slice(0, 3), ...shuffleArray(allSides.slice(3))];
   const curries = shuffleArray(available.filter((i) => i.category === 'curry'));
   const breads = shuffleArray(
     available.filter((i) => i.id === 'paratha_curry' || i.id === 'puri')
@@ -1008,8 +1171,8 @@ function buildShuffledComboOptions(
     options.push(opt);
   };
 
-  if (primaryOption) {
-    tryPush(primaryOption);
+  for (const prim of primaryOptions) {
+    tryPush(prim);
   }
 
   // Candidate 1: Student Saver Pre-built Combo + optional small side/drink
@@ -1143,6 +1306,7 @@ function buildShuffledComboOptions(
     note: firstOpt.note,
     benefits: firstOpt.benefits,
     options: options.slice(0, 4),
+    separateItems: buildSeparateRecommendations(budget, craving, effectiveDiet),
   };
 }
 
@@ -1761,11 +1925,15 @@ async function handleRecommendCombo(req: express.Request, res: express.Response)
   }
 
   const availableMenu = shuffleArray(
-    MENU_ITEMS.filter((item) => isItemInStock(item.id) && matchesDiet(item.isVeg, diet))
+    MENU_ITEMS.filter((item) => item.price <= budget && isItemInStock(item.id) && matchesDiet(item.isVeg, diet))
   );
   if (availableMenu.length === 0) {
-    res.status(503).json({
-      error: 'All matching canteen items are currently marked Out of Stock.',
+    const fallback = buildShuffledComboOptions(budget, craving, diet);
+    res.json({
+      budget,
+      ...fallback,
+      totalPrepMins: estimateComboPrepMins(fallback.itemIds),
+      source: 'fallback',
     });
     return;
   }
@@ -1773,7 +1941,7 @@ async function handleRecommendCombo(req: express.Request, res: express.Response)
   const menuCatalog = availableMenu
     .map(
       (item) =>
-        `- id: "${item.id}", name: "${item.name}", dietary: "${item.isVeg ? 'Veg' : 'Non-Veg'}", price: ₹${item.price}${item.mrp ? ` (MRP ₹${item.mrp})` : ''}, prepTime: ${item.prepTimeMins} mins, category: "${item.category}", tag: "${item.tag}", desc: "${item.description}"`
+        `- id: "${item.id}", name: "${item.name}", dietary: "${item.isVeg ? 'Veg' : 'Non-Veg'}", price: ₹${item.price}, prepTime: ${item.prepTimeMins} mins, category: "${item.category}", tag: "${item.tag}"`
     )
     .join('\n');
 
@@ -1782,60 +1950,67 @@ async function handleRecommendCombo(req: express.Request, res: express.Response)
       ? 'STRICTLY VEGETARIAN (only pick dietary: "Veg" items).'
       : diet === 'non_veg'
         ? 'PREFER NON-VEG ITEMS (highlight egg/fish/chicken options from dietary: "Non-Veg").'
-        : 'Any Veg or Non-Veg items matching the craving.';
+        : 'Any Veg or Non-Veg items matching the customer preference & mood.';
 
-  const prompt = `You are a College Canteen Meal Planner & Time-Saver Assistant for আবর্তন (GCETTS College Canteen).
-Only recommend combos from this official menu below:
+  const prompt = `You are a helpful College Canteen Meal Planner for আবর্তন (GCETTS College Canteen).
+Only pick items from this official menu (all <= ₹${budget} and in stock):
 ${menuCatalog}
 
-Student's budget: ₹${budget}
+Customer budget: ₹${budget}
 Dietary preference: ${dietNote}
-Student's preference / break-time constraint: "${craving || 'A balanced, fast-prep campus meal within budget'}"
+Customer mood, craving & details: "${craving || 'Popular balanced campus meal & snack under budget'}"
 
 Instructions:
-1. Only pick item IDs that exist in the menu above.
-2. Total cost of all selected item IDs MUST be strictly <= ₹${budget} (duplicate IDs are allowed if multiple units fit the budget).
-3. Pay close attention to prepTime (in minutes)! If the student mentions a short break (e.g., 5-min, 10-min, 15-min break, urgent, or fastest), prioritize items with the lowest prepTime (1–4 mins) so they never miss class.
-4. Provide a concise 1-sentence combo summary ("summary") and EXACTLY 3 short bullet points ("benefits") explaining the brief nutrition, energy, and time-saving benefit of this combo (max 12 words per bullet).`;
+1. Return BOTH:
+   - "combos": 2 to 3 distinct multi-item meal combinations tailored to the customer's mood/craving. Each combo's total price MUST be <= ₹${budget}.
+   - "separateItems": 4 to 6 individual standalone menu items (itemId + short reason <= 8 words) matching the mood/craving & <= ₹${budget} each, across varied categories (e.g. main/starter, drink, dessert) when available.
+2. Only use valid item IDs from the list above.
+3. For each combo give "title", "itemIds", "summary" (1 sentence), and 3 short "benefits" (max 10 words each).`;
 
   try {
-    const modelsToTry = ['gemini-3.8-flash', 'gemini-3.5-flash'];
-    let response: Awaited<ReturnType<typeof ai.models.generateContent>> | null = null;
-
-    for (const model of modelsToTry) {
-      try {
-        response = await ai.models.generateContent({
-          model,
-          contents: prompt,
-          config: {
-            responseMimeType: 'application/json',
-            responseSchema: {
-              type: Type.OBJECT,
-              properties: {
-                itemIds: {
-                  type: Type.ARRAY,
-                  items: { type: Type.STRING },
-                  description: 'Array of menu item IDs selected for the combo.',
+    const geminiCall = ai.models.generateContent({
+      model: 'gemini-3.5-flash-lite',
+      contents: prompt,
+      config: {
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            combos: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  title: { type: Type.STRING },
+                  itemIds: { type: Type.ARRAY, items: { type: Type.STRING } },
+                  summary: { type: Type.STRING },
+                  benefits: { type: Type.ARRAY, items: { type: Type.STRING } },
                 },
-                summary: {
-                  type: Type.STRING,
-                  description: 'Short 1-sentence summary of why this combo matches the budget and time constraint.',
-                },
-                benefits: {
-                  type: Type.ARRAY,
-                  items: { type: Type.STRING },
-                  description: 'Exactly 3 short bullet points detailing nutrition, energy, and prep-speed benefits.',
-                },
+                required: ['title', 'itemIds', 'summary', 'benefits'],
               },
-              required: ['itemIds', 'summary', 'benefits'],
+            },
+            separateItems: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  id: { type: Type.STRING },
+                  reason: { type: Type.STRING },
+                },
+                required: ['id', 'reason'],
+              },
             },
           },
-        });
-        break;
-      } catch {
-        // Try next model or fall back cleanly below
-      }
-    }
+          required: ['combos', 'separateItems'],
+        },
+      },
+    });
+
+    const timeoutPromise = new Promise<null>((resolve) => {
+      setTimeout(() => resolve(null), 5500);
+    });
+
+    const response = await Promise.race([geminiCall, timeoutPromise]);
 
     if (!response) {
       const fallback = buildShuffledComboOptions(budget, craving, diet);
@@ -1849,77 +2024,92 @@ Instructions:
     }
 
     const parsed = JSON.parse((response.text ?? '{}').trim()) as {
-      itemIds?: string[];
-      summary?: string;
-      benefits?: string[];
+      combos?: Array<{
+        title?: string;
+        itemIds?: string[];
+        summary?: string;
+        benefits?: string[];
+      }>;
+      separateItems?: Array<{ id?: string; reason?: string }>;
     };
-
-    const validIds = (parsed.itemIds ?? []).filter(
-      (id) =>
-        Boolean(MENU_BY_ID[id]) &&
-        isItemInStock(id) &&
-        matchesDiet(MENU_BY_ID[id].isVeg, diet)
-    );
-    const boundedIds: string[] = [];
-    let runningTotal = 0;
-
-    for (const id of validIds) {
-      const price = MENU_BY_ID[id].price;
-      if (runningTotal + price <= budget) {
-        boundedIds.push(id);
-        runningTotal += price;
-      }
-    }
-
-    if (boundedIds.length === 0) {
-      const fallback = buildShuffledComboOptions(budget, craving, diet);
-      res.json({
-        budget,
-        ...fallback,
-        totalPrepMins: estimateComboPrepMins(fallback.itemIds),
-        source: 'fallback',
-      });
-      return;
-    }
-
-    const rawBenefits = Array.isArray(parsed.benefits)
-      ? parsed.benefits
-          .map((b) => (typeof b === 'string' ? b.replace(/^[-•*\s]+/, '').trim() : ''))
-          .filter(Boolean)
-          .slice(0, 3)
-      : [];
 
     const fallbackBenefits = [
       'Balanced campus energy to keep you focused through classes.',
-      'Freshly prepared canteen pairing tailored to your campus budget.',
-      'Supports hydration and steady stamina without mid-day fatigue.',
+      'Freshly prepared canteen pairing tailored to your mood & budget.',
+      'Transparent student-friendly rates directly from our kitchen.',
     ];
 
-    const benefits =
-      rawBenefits.length === 3
-        ? rawBenefits
-        : [...rawBenefits, ...fallbackBenefits].slice(0, 3);
+    const aiCombos: RecommendedComboOption[] = [];
+    for (const rawCombo of parsed.combos ?? []) {
+      const validIds = (rawCombo.itemIds ?? []).filter(
+        (id) =>
+          Boolean(MENU_BY_ID[id]) &&
+          isItemInStock(id) &&
+          matchesDiet(MENU_BY_ID[id].isVeg, diet)
+      );
+      const boundedIds: string[] = [];
+      let runningTotal = 0;
+      for (const id of validIds) {
+        const price = MENU_BY_ID[id].price;
+        if (runningTotal + price <= budget) {
+          boundedIds.push(id);
+          runningTotal += price;
+        }
+      }
+      if (boundedIds.length === 0) continue;
 
-    const primaryOption: RecommendedComboOption = {
-      title: 'AI Top Pick',
-      itemIds: boundedIds,
-      total: runningTotal,
-      totalPrepMins: estimateComboPrepMins(boundedIds),
-      note: parsed.summary || 'Freshly paired from the আবর্তন kitchen.',
-      benefits,
-    };
+      const rawBenefits = Array.isArray(rawCombo.benefits)
+        ? rawCombo.benefits
+            .map((b) => (typeof b === 'string' ? b.replace(/^[-•*\s]+/, '').trim() : ''))
+            .filter(Boolean)
+            .slice(0, 3)
+        : [];
+      const benefits =
+        rawBenefits.length === 3
+          ? rawBenefits
+          : [...rawBenefits, ...fallbackBenefits].slice(0, 3);
 
-    const multi = buildShuffledComboOptions(budget, craving, diet, primaryOption);
+      aiCombos.push({
+        title: rawCombo.title?.trim() || 'AI Mood Pick',
+        itemIds: boundedIds,
+        total: runningTotal,
+        totalPrepMins: estimateComboPrepMins(boundedIds),
+        note: rawCombo.summary?.trim() || 'Paired from the আবর্তন menu for your mood & budget.',
+        benefits,
+      });
+    }
 
+    const preferredSepIds: string[] = [];
+    const preferredSepReasons: Record<string, string> = {};
+    for (const entry of parsed.separateItems ?? []) {
+      const id = typeof entry?.id === 'string' ? entry.id.trim() : '';
+      if (!id) continue;
+      preferredSepIds.push(id);
+      if (typeof entry?.reason === 'string' && entry.reason.trim()) {
+        preferredSepReasons[id] = entry.reason.trim();
+      }
+    }
+
+    const multi = buildShuffledComboOptions(budget, craving, diet, aiCombos);
+    const mergedSeparate = buildSeparateRecommendations(
+      budget,
+      craving,
+      diet,
+      preferredSepIds,
+      preferredSepReasons
+    );
+
+    const lead = multi.options[0];
     res.json({
       budget,
-      itemIds: boundedIds,
-      total: runningTotal,
-      totalPrepMins: estimateComboPrepMins(boundedIds),
-      note: primaryOption.note,
-      benefits,
+      itemIds: lead?.itemIds ?? [],
+      total: lead?.total ?? 0,
+      totalPrepMins: lead?.totalPrepMins ?? 3,
+      note: lead?.note ?? 'Freshly paired from the আবর্তন menu.',
+      benefits: lead?.benefits ?? fallbackBenefits,
       options: multi.options,
-      source: 'gemini',
+      separateItems: mergedSeparate,
+      source: aiCombos.length > 0 || preferredSepIds.length > 0 ? 'gemini' : 'fallback',
     });
   } catch {
     const fallback = buildShuffledComboOptions(budget, craving, diet);
